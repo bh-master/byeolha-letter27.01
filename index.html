@@ -642,15 +642,13 @@
             opacity: 0; pointer-events: none; transition: all 0.25s ease;
         }
         .toast-bar.on { opacity: 1; transform: translateX(-50%) translateY(0); }
-    
+
         /* ===== [🎬 V23 BROADCAST MASTER UPGRADE CSS] ===== */
-        /* 1. 20년차 방송 색보정 (더 따뜻하고 깊이감 있는 촛불·여명 톤) */
         .mood-dawn1   { background: linear-gradient(176deg, #160e0a 0%, #2f1d14 48%, #543220 100%) !important; }
         .mood-dawn2   { background: linear-gradient(176deg, #1b120d 0%, #3a2317 48%, #683d25 100%) !important; }
         .mood-morning { background: linear-gradient(176deg, #241710 0%, #4e2f1e 46%, #88512e 100%) !important; }
         .mood-sunrise { background: linear-gradient(176deg, #2b1a10 0%, #633920 44%, #ab6a38 100%) !important; }
 
-        /* 2. A/B 듀얼 사진 레이어 진정한 시네마 크로스디졸브 + 다방향 켄 번즈 모션 */
         @keyframes kbPushIn   { 0% { transform: scale(1.00) translate3d(0%, 0%, 0); } 100% { transform: scale(1.10) translate3d(-1.4%, -1.0%, 0); } }
         @keyframes kbPanRight { 0% { transform: scale(1.08) translate3d(-2.2%, -0.5%, 0); } 100% { transform: scale(1.03) translate3d(1.6%, 0.6%, 0); } }
         @keyframes kbPanLeft  { 0% { transform: scale(1.04) translate3d(1.8%, -0.8%, 0); } 100% { transform: scale(1.10) translate3d(-1.6%, 0.6%, 0); } }
@@ -678,7 +676,6 @@
             background: radial-gradient(ellipse at 50% 42%, rgba(255, 224, 168, 0.08) 0%, rgba(20, 10, 5, 0.44) 100%);
         }
 
-        /* 3. 중요 글자 눈에 확 들어오는 방송 다큐 웜골드 브러시 밑줄 + 후광 강조 */
         @keyframes hlBrushGrow {
             0%   { transform: scaleX(0); opacity: 0; }
             100% { transform: scaleX(1); opacity: 1; }
@@ -712,7 +709,6 @@
             text-shadow: 0 2px 24px rgba(8, 4, 2, 0.96), 0 0 32px rgba(248, 196, 110, 0.38) !important;
         }
 
-        /* 4. 학부모 답장·타임캡슐 입력창 예시(placeholder) 구분 & 삭제·편집 완벽 보장 */
         .modal-inp {
             user-select: text !important;
             -webkit-user-select: text !important;
@@ -1008,7 +1004,6 @@
                             <img id="scenePhotoImgB" alt="따뜻한 도장 추억 사진 B">
                             <div class="photo-warm-film-grade"></div>
                         </div>
-                    </div>
                     </div>
 
                     <div id="chapterLbl" class="chapter-bar serif-kr">어느 새벽의 사진첩</div>
@@ -1770,7 +1765,7 @@
                         var t = i / len;
                         var env = Math.pow(1 - t, decay);
                         var white = (Math.random() * 2 - 1);
-                        lp = lp * 0.72 + white * 0.28; // 고음 거칠기 제거된 따뜻한 홀 잔향
+                        lp = lp * 0.72 + white * 0.28;
                         data[i] = lp * env * 0.42;
                     }
                 }
@@ -1827,7 +1822,6 @@
                 return audioCtx;
             }
 
-            // 스튜디오 펠트 그랜드 피아노 (부드러운 해머 어택 + 순수 사인 배음 감쇠)
             function playPiano(freq, off, dur, vel) {
                 if (isMuted) return;
                 var ctx = ensureCtx();
@@ -1883,7 +1877,6 @@
                 o1.stop(t + dur + 0.08); o2.stop(t + dur + 0.08); o3.stop(t + dur + 0.08);
             }
 
-            // 벨벳 첼로 & 실내악 스트링 (지직거리는 톱니파 제거 -> 순수 트라이앵글+사인+부드러운 비브라토)
             function playStringPad(freqs, off, dur, vel) {
                 if (isMuted) return;
                 var ctx = ensureCtx();
@@ -1925,7 +1918,6 @@
                 lfo.start(t); lfo.stop(t + dur + 0.12);
             }
 
-            // [V23] 감동적인 3악장 휴먼다큐 시네마 OST (Fmaj7 - G6 - Em7 - Am9 서정적 화성)
             var ostBarCycle = 0;
             function scheduleCinemaOst() {
                 if (isMuted) return;
@@ -2067,8 +2059,6 @@
                 if (nextImg.complete && nextImg.naturalWidth > 0) {
                     if (nextImg.decode) nextImg.decode().then(revealNext).catch(revealNext);
                     else revealNext();
-                }
-            }, 220);
                 }
             }
 
@@ -2639,6 +2629,38 @@
                     syncReplyCharCount();
                     replyBodyEl.focus();
                 });
+            }
+
+            function buildReplyFullText() {
+                var body = document.getElementById("replyBodyInput").value.trim();
+                var sender = document.getElementById("replySenderName").value.trim();
+                if (!body) { toast("❗ 관장님께 전할 감사 한 줄을 입력해 주세요."); return ""; }
+                return "💌 [" + A.dojang + " 새벽 편지 답장]\n" + body + (sender ? ("\n— " + sender + " 올림") : "");
+            }
+
+            document.getElementById("sendReplySmsBtn").addEventListener("click", function () {
+                var txt = buildReplyFullText();
+                if (!txt) return;
+                openSmsToMaster(txt);
+                toast("📱 관장님 문자 앱으로 답장을 연결했습니다!");
+            });
+
+            document.getElementById("sendReplyChatBtn").addEventListener("click", function () {
+                var txt = buildReplyFullText();
+                if (!txt) return;
+                copySafe(txt);
+                toast("💬 답장 문구가 복사되었습니다! 열리는 오픈채팅방에 붙여넣어 보내주세요.");
+                setTimeout(function () { window.open(A.chatUrl, "_blank", "noopener"); }, 500);
+            });
+
+            document.getElementById("sendReplyShareBtn").addEventListener("click", function () {
+                var txt = buildReplyFullText();
+                if (!txt) return;
+                if (navigator.share) {
+                    navigator.share({ title: A.dojang + " 관장님께 답장", text: txt }).catch(function () { copySafe(txt); });
+                } else {
+                    copySafe(txt);
+                }
             });
 
             // 6. DIRECTOR PORTAL LOGIC (V18 2단 저장소 격리 + Fail-Closed + 유령 미리보기 차단 + sv=2 서명)
