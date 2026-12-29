@@ -11,6 +11,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&display=swap" rel="stylesheet">
+    <script defer src="https://t1.kakaocdn.net/kakao_js_sdk/2.7.2/kakao.min.js" crossorigin="anonymous"></script>
 
     <script>
         (function () {
@@ -18,6 +19,7 @@
             var SIGN_SALT = "BYEOLHA_DAWN_2027";
             var DOMAIN_LOCK_ON = true;
             var ALLOWED_HOSTS = ["bh-master.github.io","localhost","127.0.0.1"];
+            var PHOTO_KEYS = ["album", "sleep", "dojang", "journal", "future", "sunrise"];
 
             function isHostAllowed() {
                 if (!DOMAIN_LOCK_ON) return true;
@@ -70,8 +72,22 @@
 
             var rawCode = normalizeCode(safeDecode(gp("c")));
             var rawDojang = safeDecode(gp("d"));
+            var rawMaster = safeDecode(gp("m"));
+            var rawPhone = safeDecode(gp("ph")).replace(/[^0-9]/g, "").slice(0, 13);
+            var rawChat = sanitizeUrl(safeDecode(gp("ch")));
             var rawBand = sanitizeUrl(safeDecode(gp("b")));
+            var rawThumb = sanitizeUrl(safeDecode(gp("th")));
             var rawSig = safeDecode(gp("sig")).toLowerCase();
+
+            var urlPhotos = {};
+            var hasUrlPhotos = false;
+            for (var pi = 0; pi < PHOTO_KEYS.length; pi++) {
+                var pVal = sanitizeUrl(safeDecode(gp("p" + pi)));
+                if (pVal) {
+                    urlPhotos[PHOTO_KEYS[pi]] = pVal;
+                    hasUrlPhotos = true;
+                }
+            }
 
             var mode = "director";
             if (!isHostAllowed()) {
@@ -86,12 +102,25 @@
 
             window.__BH_APP__ = {
                 mode: mode,
+                isSimMode: false,
                 isPreviewFromDirector: false,
                 code: mode === "parent" ? rawCode : "",
                 dojang: mode === "parent" ? rawDojang : "",
+                master: mode === "parent" ? rawMaster : "",
+                phone: mode === "parent" ? rawPhone : "",
+                chatUrl: mode === "parent" ? rawChat : "",
                 bandUrl: mode === "parent" ? rawBand : "",
-                hasAnyPhotos: false,
-                scenePhotos: {},
+                thumbUrl: mode === "parent" ? rawThumb : "",
+                hasAnyPhotos: hasUrlPhotos,
+                scenePhotos: urlPhotos,
+                allowDirPhotos: true,
+                allowDirThumb: true,
+                imgbbKey: "8dc3d51263eeaf6530f599462011d263",
+                kakaoJsKey: "132ab161ffaaa14a0fe96814e6ef8bce",
+                defaultOgTitle: "어느 새벽, 부모님께 도착한 편지 ✉️",
+                defaultOgDesc: "2027년 1월, 잠든 아이의 얼굴을 보며 진심을 담아 띄운 영상편지가 도착했습니다. 소리를 켜고 봉투를 열어보세요.",
+                defaultOgImage: "https://bh-master.github.io/byeolha-letter27.01/thumb.jpg",
+                photoKeys: PHOTO_KEYS,
                 normalizeCode: normalizeCode,
                 computeSig: computeSig,
                 sanitizeUrl: sanitizeUrl
@@ -104,11 +133,11 @@
         * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
         html, body {
             margin: 0; padding: 0; width: 100%; min-height: 100dvh; overflow-x: hidden;
-            background: #140e0b; color: #fdf8f0;
+            background: #120d0a; color: #fdf8f0;
             font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Malgun Gothic", sans-serif;
         }
         body {
-            background: radial-gradient(circle at 50% 18%, #2c1e16 0%, #19110d 58%, #100b08 100%);
+            background: radial-gradient(circle at 50% 18%, #281b14 0%, #160f0b 58%, #0e0907 100%);
             display: flex; flex-direction: column; align-items: center;
         }
         .serif-kr { font-family: "Gowun Batang", "AppleMyungjo", "NanumMyeongjo", "Batang", "바탕", Georgia, serif; }
@@ -116,99 +145,124 @@
         #dawnCanvas { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 3; }
         .layer { position: relative; z-index: 15; width: 100%; min-height: 100dvh; display: flex; flex-direction: column; align-items: center; }
 
-        /* 1. DIRECTOR CLEAN 2-STEP PORTAL */
-        .dir-wrap { width: 100%; max-width: 460px; padding: 26px 16px 76px; margin: auto; display: flex; flex-direction: column; gap: 14px; }
+        /* 1. DIRECTOR SELF-CUSTOMIZATION PORTAL */
+        .dir-wrap { width: 100%; max-width: 480px; padding: 22px 14px 76px; margin: auto; display: flex; flex-direction: column; gap: 14px; }
         .dir-card {
             border-radius: 24px; background: rgba(24, 17, 14, 0.94); backdrop-filter: blur(14px);
-            border: 1.5px solid rgba(232, 188, 128, 0.36); padding: 22px 18px;
+            border: 1.5px solid rgba(232, 188, 128, 0.36); padding: 20px 16px;
             box-shadow: 0 22px 54px rgba(0, 0, 0, 0.68);
         }
         .pill-tag { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 9999px; font-size: 11px; font-weight: 800; }
         .inp-box {
-            width: 100%; padding: 13px 14px; border-radius: 13px; background: #120c09;
-            border: 1.5px solid #3f2f26; color: #fff; font-size: 14px; font-weight: 700; outline: none;
+            width: 100%; padding: 12px 13px; border-radius: 12px; background: #120c09;
+            border: 1.5px solid #3f2f26; color: #fff; font-size: 13.5px; font-weight: 700; outline: none;
         }
         .inp-box:focus { border-color: #e8bc80; }
         .btn-gold {
             width: 100%; padding: 14px 16px; border-radius: 14px; border: 0;
             background: linear-gradient(90deg, #cf9855 0%, #f7deb3 50%, #cf9855 100%);
-            color: #1a120d; font-size: 14.5px; font-weight: 900; cursor: pointer;
+            color: #1a120d; font-size: 14px; font-weight: 900; cursor: pointer;
             box-shadow: 0 10px 26px rgba(207, 152, 85, 0.32); transition: transform 0.14s ease;
         }
         .btn-gold:active { transform: scale(0.97); }
+        .btn-gold:disabled, .btn-sub:disabled { opacity: 0.55; cursor: not-allowed; filter: grayscale(0.25); }
         .btn-sub {
-            width: 100%; padding: 12px 14px; border-radius: 13px; border: 1px solid rgba(255,236,209,0.22);
-            background: rgba(28, 20, 16, 0.88); color: #f3e6d6; font-size: 13px; font-weight: 800; cursor: pointer;
+            width: 100%; padding: 11px 12px; border-radius: 12px; border: 1px solid rgba(255,236,209,0.22);
+            background: rgba(28, 20, 16, 0.88); color: #f3e6d6; font-size: 12.5px; font-weight: 800; cursor: pointer;
         }
+        .dir-section-box {
+            border-radius: 16px; background: rgba(14, 10, 8, 0.78); border: 1px solid rgba(232, 188, 128, 0.24);
+            padding: 13px; display: flex; flex-direction: column; gap: 9px;
+        }
+        .dir-photo-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+        .dir-slot-card {
+            border-radius: 13px; background: #140e0b; border: 1px solid #35271f; padding: 8px;
+            display: flex; flex-direction: column; gap: 6px;
+        }
+        .dir-slot-card.filled { border-color: rgba(232, 188, 128, 0.65); }
+        .dir-slot-preview {
+            width: 100%; aspect-ratio: 16 / 9; border-radius: 9px; overflow: hidden;
+            border: 1px dashed #4c392d; background: #0d0907; position: relative;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            cursor: pointer; text-align: center;
+        }
+        .dir-slot-preview img { width: 100%; height: 100%; object-fit: cover; display: block; }
+        .dir-mini-btn { padding: 4px 8px; border-radius: 8px; font-size: 10px; font-weight: 800; cursor: pointer; border: 0; }
+        .dir-url-inp {
+            width: 100%; padding: 6px 8px; border-radius: 8px; background: #0b0806;
+            border: 1px solid #33251d; color: #e2d5c5; font-size: 10.5px; outline: none;
+        }
+        .dir-url-inp:focus { border-color: #e8bc80; }
 
-        /* 2. PARENT BROADCAST DOCUMENTARY FILM CONTAINER */
+        /* 2. PARENT BROADCAST DOCUMENTARY FILM CONTAINER (V10 EDITORIAL) */
         .cinema-box {
             position: relative; width: 100%; max-width: 452px; min-height: 100dvh; margin: 0 auto;
             display: flex; flex-direction: column; justify-content: space-between; overflow: hidden;
-            transition: background 3.2s ease; user-select: none; -webkit-user-select: none;
+            transition: background 3.8s ease; user-select: none; -webkit-user-select: none;
         }
         @media (min-width: 560px) {
             .cinema-box {
                 min-height: min(850px, 94dvh); height: min(850px, 94dvh); margin: 2.5dvh auto;
-                border-radius: 28px; border: 1px solid rgba(238, 198, 142, 0.32);
-                box-shadow: 0 28px 80px rgba(0, 0, 0, 0.92);
+                border-radius: 28px; border: 1px solid rgba(238, 198, 142, 0.28);
+                box-shadow: 0 28px 80px rgba(0, 0, 0, 0.94);
             }
         }
-        .mood-arrive  { background: linear-gradient(175deg, #1a120e 0%, #2d1e17 52%, #4a2f21 100%); }
-        .mood-dawn1   { background: linear-gradient(175deg, #1e1511 0%, #342219 48%, #593826 100%); }
-        .mood-dawn2   { background: linear-gradient(175deg, #211815 0%, #3d281f 48%, #69412b 100%); }
-        .mood-morning { background: linear-gradient(175deg, #291d17 0%, #523524 46%, #8a5634 100%); }
-        .mood-sunrise { background: linear-gradient(175deg, #332018 0%, #6e4229 44%, #b5733f 100%); }
+        .mood-arrive  { background: linear-gradient(178deg, #120d0a 0%, #241812 52%, #3d271c 100%); }
+        .mood-dawn1   { background: linear-gradient(178deg, #140f0c 0%, #281b14 50%, #482e20 100%); }
+        .mood-dawn2   { background: linear-gradient(178deg, #17110e 0%, #302018 50%, #573624 100%); }
+        .mood-morning { background: linear-gradient(178deg, #1e1511 0%, #412a1d 48%, #73472c 100%); }
+        .mood-sunrise { background: linear-gradient(178deg, #241711 0%, #543320 46%, #965f35 100%); }
 
-        #filmCanvas {
-            position: absolute; inset: 0; width: 100%; height: 100%;
-            pointer-events: none; z-index: 2;
-        }
+        #filmCanvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 2; }
         .film-grain {
-            position: absolute; inset: -20%; pointer-events: none; z-index: 5; opacity: 0.055;
+            position: absolute; inset: -20%; pointer-events: none; z-index: 5; opacity: 0.04;
             background-image: radial-gradient(rgba(255, 240, 215, 0.65) 1px, transparent 0);
             background-size: 3px 3px; mix-blend-mode: overlay;
         }
         .cinema-vignette {
             position: absolute; inset: 0; pointer-events: none; z-index: 6;
-            background: radial-gradient(ellipse at 50% 44%, transparent 38%, rgba(16, 10, 7, 0.68) 100%);
+            background: radial-gradient(ellipse at 50% 44%, transparent 42%, rgba(10, 6, 4, 0.72) 100%);
+        }
+        .top-film-progress {
+            position: absolute; top: 0; left: 0; right: 0; height: 2px;
+            background: rgba(255, 232, 198, 0.12); z-index: 14; pointer-events: none;
+        }
+        .top-film-progress-fill {
+            height: 100%; width: 0%;
+            background: linear-gradient(90deg, rgba(232,188,128,0.55), #ffe2ad);
+            box-shadow: 0 0 8px rgba(255, 214, 148, 0.65);
+            transition: width 0.25s linear;
         }
         @keyframes warmLeakDrift {
-            0%, 100% { opacity: 0.42; transform: translate(0, 0) scale(1); }
-            50% { opacity: 0.78; transform: translate(-18px, 14px) scale(1.16); }
+            0%, 100% { opacity: 0.32; transform: translate(0, 0) scale(1); }
+            50% { opacity: 0.62; transform: translate(-14px, 10px) scale(1.12); }
         }
         .lens-flare {
-            position: absolute; top: -16%; right: -18%; width: 390px; height: 390px; border-radius: 50%;
-            background: radial-gradient(circle, rgba(255, 214, 148, 0.34) 0%, rgba(235, 148, 82, 0.14) 44%, transparent 72%);
-            pointer-events: none; z-index: 3; animation: warmLeakDrift 8.5s ease-in-out infinite;
+            position: absolute; top: -18%; right: -20%; width: 380px; height: 380px; border-radius: 50%;
+            background: radial-gradient(circle, rgba(255, 216, 156, 0.26) 0%, rgba(235, 148, 82, 0.1) 44%, transparent 72%);
+            pointer-events: none; z-index: 3; animation: warmLeakDrift 10s ease-in-out infinite;
         }
         .warm-bottom-glow {
-            position: absolute; bottom: -18%; left: -12%; width: 360px; height: 320px; border-radius: 50%;
-            background: radial-gradient(circle, rgba(245, 176, 102, 0.24) 0%, rgba(196, 112, 62, 0.08) 50%, transparent 74%);
-            pointer-events: none; z-index: 3; animation: warmLeakDrift 10s ease-in-out 2s infinite reverse;
+            position: absolute; bottom: -18%; left: -12%; width: 340px; height: 300px; border-radius: 50%;
+            background: radial-gradient(circle, rgba(245, 176, 102, 0.18) 0%, rgba(196, 112, 62, 0.06) 50%, transparent 74%);
+            pointer-events: none; z-index: 3; animation: warmLeakDrift 12s ease-in-out 2s infinite reverse;
         }
         .letterbox-bar {
-            position: absolute; left: 0; right: 0; height: 22px; background: #0c0806;
-            z-index: 9; pointer-events: none; transition: height 1.4s ease, opacity 1.2s ease; opacity: 0;
+            position: absolute; left: 0; right: 0; height: 20px; background: #080504;
+            z-index: 9; pointer-events: none; transition: height 1.6s ease, opacity 1.4s ease; opacity: 0;
         }
         .letterbox-bar.top { top: 0; }
         .letterbox-bar.bot { bottom: 0; }
-        .cinema-box.playing .letterbox-bar { opacity: 0.88; height: 15px; }
+        .cinema-box.playing .letterbox-bar { opacity: 0.9; height: 14px; }
 
-        /* Broadcast Documentary Cold-Open Title Card */
-        @keyframes hairlineExpand {
-            0% { width: 0; opacity: 0; }
-            100% { width: 72px; opacity: 0.85; }
-        }
-        @keyframes docTitleFade {
-            0% { opacity: 0; transform: translateY(10px); filter: blur(5px); }
-            100% { opacity: 1; transform: translateY(0); filter: blur(0); }
-        }
+        /* Broadcast Cold-Open Title Card */
+        @keyframes hairlineExpand { 0% { width: 0; opacity: 0; } 100% { width: 72px; opacity: 0.85; } }
+        @keyframes docTitleFade { 0% { opacity: 0; transform: translateY(10px); filter: blur(5px); } 100% { opacity: 1; transform: translateY(0); filter: blur(0); } }
         .doc-open-card {
             position: absolute; inset: 0; z-index: 12;
             display: flex; flex-direction: column; align-items: center; justify-content: center;
             text-align: center; padding: 32px;
-            background: radial-gradient(circle at 50% 45%, rgba(46, 29, 20, 0.65) 0%, rgba(16, 10, 7, 0.88) 100%);
+            background: radial-gradient(circle at 50% 45%, rgba(46, 29, 20, 0.65) 0%, rgba(14, 9, 6, 0.9) 100%);
             transition: opacity 1.1s ease, visibility 1.1s ease;
         }
         .doc-open-card.out { opacity: 0; visibility: hidden; pointer-events: none; }
@@ -225,9 +279,15 @@
 
         /* Flying Envelope Animation */
         .arrive-stage {
-            position: relative; z-index: 10; flex: 1; width: 100%; padding: 44px 22px 58px;
+            position: relative; z-index: 10; flex: 1; width: 100%; padding: 34px 22px 54px;
             display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
         }
+        .arrive-thumb-banner {
+            width: 100%; max-width: 310px; aspect-ratio: 16 / 9; border-radius: 16px; overflow: hidden;
+            margin: 6px 0 10px; border: 1.5px solid rgba(243, 210, 155, 0.5);
+            box-shadow: 0 14px 30px rgba(0, 0, 0, 0.52); position: relative;
+        }
+        .arrive-thumb-banner img { width: 100%; height: 100%; object-fit: cover; display: block; }
         @keyframes flyIn {
             0% { opacity: 0; transform: translate(150px, -200px) rotate(22deg) scale(0.45); }
             50% { opacity: 1; transform: translate(-12px, 14px) rotate(-4deg) scale(1.03); }
@@ -235,7 +295,7 @@
         }
         @keyframes floatEnv { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-7px); } }
         .env-wrap {
-            position: relative; width: 272px; height: 192px; margin: 18px 0 24px; cursor: pointer;
+            position: relative; width: 272px; height: 192px; margin: 16px 0 22px; cursor: pointer;
             perspective: 1000px; animation: flyIn 1.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
         }
         .env-float { position: relative; width: 100%; height: 100%; animation: floatEnv 3.5s ease-in-out 1.5s infinite; }
@@ -277,25 +337,16 @@
         .hud-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-shrink: 0; }
         .hud-btn {
             padding: 6px 11px; border-radius: 9999px; background: rgba(22, 14, 10, 0.72);
-            border: 1px solid rgba(235, 196, 140, 0.4); color: #fbead0; font-size: 11px; font-weight: 800; cursor: pointer;
+            border: 1px solid rgba(235, 196, 140, 0.38); color: #fbead0; font-size: 11px; font-weight: 800; cursor: pointer;
             display: inline-flex; align-items: center; gap: 5px; backdrop-filter: blur(8px);
         }
         .story-area {
             flex: 1; width: 100%; display: flex; flex-direction: column; align-items: center;
             justify-content: center; padding: 10px 2px; overflow-y: auto;
         }
-        /* ZERO TEXT SHIFT LOCK: When any photo is registered, reserve fixed upper 16:9 slot & anchor text steadily */
-        .story-area.has-photos {
-            justify-content: flex-start;
-            padding-top: 10px;
-        }
+        .story-area.has-photos { justify-content: flex-start; padding-top: 10px; }
 
-        /* Fixed 16:9 Landscape Cinema Photo Frame (0px Layout Shift Guaranteed) */
-        @keyframes photoKenBurns {
-            0%   { transform: scale(1.00); }
-            50%  { transform: scale(1.06); }
-            100% { transform: scale(1.00); }
-        }
+        @keyframes photoKenBurns { 0% { transform: scale(1.00); } 50% { transform: scale(1.06); } 100% { transform: scale(1.00); } }
         .photo-stage-slot {
             width: 100%; aspect-ratio: 16 / 9; max-height: 196px; flex-shrink: 0;
             margin-bottom: 14px; position: relative; border-radius: 16px; overflow: hidden;
@@ -304,13 +355,10 @@
             position: absolute; inset: 0; border-radius: 16px; overflow: hidden;
             border: 1px solid rgba(243, 210, 155, 0.42);
             box-shadow: 0 14px 34px rgba(0, 0, 0, 0.55);
-            opacity: 0; transition: opacity 1.05s ease; pointer-events: none;
+            opacity: 0; transition: opacity 1.15s ease; pointer-events: none;
         }
         .photo-frame-inner.visible { opacity: 1; }
-        .photo-frame-inner img {
-            width: 100%; height: 100%; object-fit: cover; display: block;
-            animation: photoKenBurns 16s ease-in-out infinite;
-        }
+        .photo-frame-inner img { width: 100%; height: 100%; object-fit: cover; display: block; animation: photoKenBurns 16s ease-in-out infinite; }
         .photo-frame-vignette {
             position: absolute; inset: 0; pointer-events: none;
             background: linear-gradient(180deg, rgba(20,12,8,0.12) 0%, transparent 35%, rgba(20,12,8,0.42) 100%);
@@ -319,54 +367,60 @@
         /* Chapter Documentary Divider */
         .chapter-bar {
             display: inline-flex; align-items: center; gap: 10px; flex-shrink: 0;
-            font-size: 11px; font-weight: 700; letter-spacing: 0.18em;
-            color: rgba(248, 222, 178, 0.88); margin-bottom: 16px;
-            transition: opacity 0.8s ease;
+            font-size: 10.5px; font-weight: 700; letter-spacing: 0.2em;
+            color: rgba(245, 214, 166, 0.82); margin-bottom: 18px;
+            transition: opacity 0.9s ease;
         }
         .chapter-bar::before, .chapter-bar::after {
-            content: ""; width: 22px; height: 1px;
-            background: linear-gradient(90deg, transparent, rgba(248, 222, 178, 0.65), transparent);
+            content: ""; width: 20px; height: 1px;
+            background: linear-gradient(90deg, transparent, rgba(245, 214, 166, 0.55), transparent);
         }
 
-        /* "스르륵" Mist-to-Sharp Line-by-Line Broadcast Kinetic Typography */
+        /* Calm, Breathable Line-by-Line Editorial Documentary Reveal */
         @keyframes mistLineReveal {
-            0%   { opacity: 0; transform: translateY(15px); filter: blur(6px); }
-            65%  { opacity: 0.92; filter: blur(0.6px); }
+            0%   { opacity: 0; transform: translateY(9px); filter: blur(3.5px); }
+            55%  { opacity: 0.88; filter: blur(0.4px); }
             100% { opacity: 1; transform: translateY(0); filter: blur(0); }
         }
         .sub-box {
-            width: 100%; min-height: 205px; display: flex; flex-direction: column; align-items: center;
-            justify-content: flex-start; text-align: center; transition: opacity 0.55s ease;
+            width: 100%; min-height: 215px; display: flex; flex-direction: column; align-items: center;
+            justify-content: center; text-align: center; transition: opacity 0.85s ease;
+            padding: 0 6px;
         }
         .sub-box.fade { opacity: 0; }
-        .sub-prev {
-            font-size: 11.5px; color: rgba(252, 238, 218, 0.36); margin: 0 0 12px; min-height: 18px;
-            word-break: keep-all; letter-spacing: 0.01em; transition: opacity 0.7s ease;
-        }
         .sub-main {
-            margin: 0; width: 100%; max-width: 382px;
-            font-size: clamp(15.5px, 4.2vw, 18.5px); line-height: 1.96; font-weight: 400;
-            color: #fffaf2; word-break: keep-all;
-            text-shadow: 0 2px 20px rgba(14, 8, 4, 0.88), 0 0 28px rgba(247, 204, 138, 0.16);
+            margin: 0; width: 100%; max-width: 372px;
+            font-size: clamp(15.5px, 4.15vw, 18px); line-height: 2.12; font-weight: 400;
+            letter-spacing: -0.015em; color: #fffaf2; word-break: keep-all;
+            text-shadow: 0 2px 18px rgba(10, 6, 3, 0.88);
         }
         .sub-main.climax {
-            font-size: clamp(16.5px, 4.5vw, 19.5px); color: #fff1d6; font-weight: 700;
-            text-shadow: 0 2px 24px rgba(14, 8, 4, 0.92), 0 0 32px rgba(250, 198, 112, 0.36);
+            font-size: clamp(16.5px, 4.4vw, 19px); color: #fff2da; font-weight: 700;
+            text-shadow: 0 2px 22px rgba(10, 6, 3, 0.94), 0 0 26px rgba(248, 198, 118, 0.28);
         }
         .reveal-line {
             display: block; opacity: 0;
-            animation: mistLineReveal 1.25s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-            margin-bottom: 2px;
+            animation: mistLineReveal 1.65s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+            margin-bottom: 3px;
         }
-        .reveal-spacer { display: block; height: 10px; }
+        .reveal-spacer { display: block; height: 12px; }
         .warm-hl {
-            color: #ffdca0; font-weight: 700;
-            text-shadow: 0 0 18px rgba(255, 200, 110, 0.52), 0 2px 14px rgba(18, 10, 5, 0.85);
+            color: #ffe0a8; font-weight: 700;
+            text-shadow: 0 0 18px rgba(255, 200, 110, 0.45), 0 2px 14px rgba(14, 8, 4, 0.85);
         }
         .sign-reveal {
-            margin-top: 16px; font-size: 20px; font-weight: 700; color: #ffe2ad; letter-spacing: 0.06em;
-            text-shadow: 0 0 24px rgba(255, 210, 132, 0.55);
-            opacity: 0; animation: mistLineReveal 1.4s cubic-bezier(0.22, 1, 0.36, 1) 0.9s forwards;
+            margin-top: 22px; padding-top: 16px; width: 100%; max-width: 280px;
+            border-top: 1px solid rgba(243, 210, 155, 0.35);
+            display: flex; flex-direction: column; align-items: center; gap: 5px;
+            opacity: 0; animation: mistLineReveal 1.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+        .sign-dojang {
+            font-size: 19px; font-weight: 700; color: #ffe4b3; letter-spacing: 0.06em;
+            text-shadow: 0 0 22px rgba(255, 210, 132, 0.48);
+        }
+        .sign-master {
+            font-size: 14.5px; font-weight: 400; color: #f6e3c2; letter-spacing: 0.08em;
+            opacity: 0.94;
         }
 
         .end-card {
@@ -381,6 +435,22 @@
         .modal-bg { position: fixed; inset: 0; z-index: 85; background: rgba(12,8,6,0.86); backdrop-filter: blur(6px); display: flex; align-items: center; justify-content: center; padding: 16px; }
         .paper-box { width: 100%; max-width: 500px; max-height: 85dvh; overflow-y: auto; border-radius: 22px; background: linear-gradient(180deg,#fdfaf4,#f5ebda); color: #241c16; border: 1.5px solid #cf9855; padding: 24px 20px 34px; }
         .paper-box p { margin: 0 0 15px; font-size: 14.5px; line-height: 1.92; word-break: keep-all; }
+        .modal-inp {
+            width: 100%; padding: 11px 12px; border-radius: 12px; background: #fffdf9;
+            border: 1.5px solid #d5bc96; color: #241c16; font-size: 13.5px; font-weight: 700; outline: none;
+            font-family: inherit;
+        }
+        .modal-inp:focus { border-color: #9a5b25; }
+        .quick-chip {
+            padding: 7px 10px; border-radius: 10px; border: 1px solid #d5bc96; background: #fff9ee;
+            color: #5c4223; font-size: 11.5px; font-weight: 700; text-align: left; cursor: pointer;
+            line-height: 1.45; word-break: keep-all;
+        }
+        .quick-chip:active { background: #f3e2c3; }
+        .capsule-preview-img {
+            width: 100%; border-radius: 14px; border: 1.5px solid #c99a5b;
+            box-shadow: 0 12px 28px rgba(0,0,0,0.22); display: block;
+        }
         .blocked-card { width: 92%; max-width: 420px; margin: auto; border-radius: 24px; padding: 30px 22px; background: rgba(24,16,13,0.96); border: 1.5px solid rgba(244,63,94,0.5); text-align: center; }
         .toast-bar {
             position: fixed; bottom: 42px; left: 50%; transform: translateX(-50%) translateY(14px); z-index: 95;
@@ -395,7 +465,7 @@
     <canvas id="dawnCanvas"></canvas>
     <button id="backToDirBtn" type="button" class="back-dir-btn hidden">⬅ 관장님 발송 화면으로</button>
 
-    <!-- LAYER 1: ULTRA-CLEAN 2-STEP DIRECTOR PORTAL (OST ONLY) -->
+    <!-- LAYER 1: DIRECTOR PORTAL WITH MASTER NAME + LANDSCAPE PHOTOS + THUMBNAIL -->
     <main id="directorLayer" class="layer hidden">
         <div class="dir-wrap">
             <section class="dir-card">
@@ -406,11 +476,11 @@
                     <span id="sheetBadge" style="font-size:11px;font-weight:800;color:#6ee7b7;">⏳ 회원 명부 확인 중...</span>
                 </div>
 
-                <h1 class="serif-kr" style="margin:0 0 6px;font-size:21px;font-weight:700;color:#fff;word-break:keep-all;">
+                <h1 class="serif-kr" style="margin:0 0 6px;font-size:20px;font-weight:700;color:#fff;word-break:keep-all;">
                     어느 새벽, 부모님께 띄우는 영상편지
                 </h1>
-                <p style="margin:0 0 16px;font-size:12.5px;color:#d6cbc0;line-height:1.58;word-break:keep-all;">
-                    별하 회원 인증코드만 입력하시면 <strong>우리 도장 상호가 담긴 전용 암호화 링크</strong>가 3초 만에 발급됩니다.
+                <p style="margin:0 0 14px;font-size:12px;color:#d6cbc0;line-height:1.58;word-break:keep-all;">
+                    별하 회원 인증코드를 입력하시면 <strong>도장 상호·관장님 성함·사진·대표 썸네일</strong>을 담아 학부모님께 바로 전달할 수 있습니다.
                 </p>
 
                 <label for="codeInput" style="display:block;font-size:12px;font-weight:800;color:#f3d29b;margin-bottom:6px;">
@@ -420,19 +490,94 @@
                     <input id="codeInput" type="text" class="inp-box" placeholder="예: BH-101" autocomplete="off">
                     <button id="authBtn" type="button" class="btn-gold" style="width:auto;flex-shrink:0;padding:0 18px;">인증</button>
                 </div>
+                <button id="simQuickUnlockBtn" type="button" class="hidden"
+                        style="margin-top:8px;width:100%;padding:8px 10px;border-radius:10px;border:1px dashed rgba(232,188,128,0.55);background:rgba(232,188,128,0.12);color:#fce7c6;font-size:11.5px;font-weight:800;cursor:pointer;">
+                    🧪 [미리보기 전용] 별하가람합기월드(BH-101)로 1초 바로 체험하기
+                </button>
                 <div id="authFeedback" class="hidden" style="margin-top:10px;padding:10px 12px;border-radius:12px;font-size:12px;font-weight:800;line-height:1.5;"></div>
 
-                <div id="dirUnlockedBox" class="hidden" style="margin-top:16px;padding-top:16px;border-top:1px solid rgba(255,236,209,0.12);display:flex;flex-direction:column;gap:13px;">
+                <div id="dirUnlockedBox" class="hidden" style="margin-top:16px;padding-top:15px;border-top:1px solid rgba(255,236,209,0.12);display:flex;flex-direction:column;gap:14px;">
                     <div style="padding:10px 13px;border-radius:12px;background:rgba(16,185,129,0.14);border:1px solid rgba(52,211,153,0.4);font-size:12.5px;font-weight:900;color:#ecfdf5;">
                         ✅ <span id="dirWelcomeText"></span>
                     </div>
 
                     <div>
+                        <label for="dirMasterInput" style="display:block;font-size:12px;font-weight:800;color:#f3d29b;margin-bottom:6px;">
+                            2. 엔딩에 표시할 관장님 성함 (구글 시트 자동 입력 · 수정 가능)
+                        </label>
+                        <input id="dirMasterInput" type="text" class="inp-box" style="font-size:13.5px;"
+                               placeholder="예: 정규화 (엔딩에 '정규화 관장 올림'으로 표시됩니다)">
+                    </div>
+
+                    <!-- DIRECTOR CUSTOM LINK THUMBNAIL -->
+                    <div id="dirThumbSection" class="dir-section-box">
+                        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+                            <span style="font-size:12px;font-weight:800;color:#f3d29b;">
+                                3. 링크 썸네일(대표 사진) 수정 (가로 사진 · 선택)
+                            </span>
+                            <button id="dirClearThumbBtn" type="button" class="dir-mini-btn hidden" style="background:rgba(159,18,57,0.7);color:#ffe4e6;">삭제</button>
+                        </div>
+                        <p style="margin:0;font-size:11px;color:#b8aa9d;line-height:1.45;word-break:keep-all;">
+                            대표 <strong>가로 사진</strong>을 올리시면 편지 첫 화면과 카톡 공유 카드에 적용됩니다. (비워두면 기본 썸네일 유지)
+                        </p>
+                        <div id="dirThumbErr" class="hidden" style="padding:7px 10px;border-radius:9px;background:rgba(159,18,57,0.35);border:1px solid rgba(244,63,94,0.5);font-size:11px;color:#fecdd3;font-weight:700;"></div>
+                        <label class="dir-slot-preview" style="max-height:138px;">
+                            <img id="dirThumbImg" alt="대표 썸네일 미리보기" class="hidden">
+                            <div id="dirThumbPlaceholder" style="padding:10px;">
+                                <div style="font-size:18px;">🌅</div>
+                                <div style="font-size:11px;font-weight:800;color:#d6cbc0;margin-top:2px;">대표 가로 사진 선택 (16:9)</div>
+                                <div style="font-size:10px;color:#8c7d70;">세로·정사각형 사진 자동 차단</div>
+                            </div>
+                            <input id="dirThumbFile" type="file" accept="image/*" class="hidden">
+                        </label>
+                        <input id="dirThumbUrlInput" type="url" class="dir-url-inp" placeholder="또는 대표 가로 사진 주소(https://...) 직접 붙여넣기">
+                        <div id="dirThumbStatus" style="font-size:10.5px;color:#94a3b8;">기본 썸네일 사용 중</div>
+                    </div>
+
+                    <!-- DIRECTOR CUSTOM MID-VIDEO LANDSCAPE PHOTOS (6 SLOTS) -->
+                    <div id="dirPhotosSection" class="dir-section-box">
+                        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;">
+                            <span style="font-size:12px;font-weight:800;color:#f3d29b;">
+                                4. 영상 중간 가로 사진 추가 (선택 · 최대 6장)
+                            </span>
+                            <span id="dirPhotoCountBadge" style="font-size:10.5px;font-weight:800;color:#a8a29e;">0/6장 (미등록 시 기본 배경)</span>
+                        </div>
+                        <p style="margin:0;font-size:11px;color:#b8aa9d;line-height:1.45;word-break:keep-all;">
+                            원하시는 구간에만 <strong>가로 사진(너비 &gt; 높이)</strong>을 넣으세요. 넣지 않은 구간은 <strong>따뜻한 기본 배경</strong>으로 부드럽게 흐르며 글자 밀림이 없습니다.
+                        </p>
+                        <div id="dirPhotoErr" class="hidden" style="padding:7px 10px;border-radius:9px;background:rgba(159,18,57,0.35);border:1px solid rgba(244,63,94,0.5);font-size:11px;color:#fecdd3;font-weight:700;"></div>
+                        <div id="dirPhotoGrid" class="dir-photo-grid"></div>
+                    </div>
+
+                    <div>
                         <label for="dirBandInput" style="display:block;font-size:12px;font-weight:800;color:#f3d29b;margin-bottom:6px;">
-                            2. 우리 도장 개인성장밴드 주소 (선택 · 자동 임시저장)
+                            5. 우리 도장 개인성장밴드 주소 (선택 · 자동 임시저장)
                         </label>
                         <input id="dirBandInput" type="url" class="inp-box" style="font-size:13px;font-weight:500;"
                                placeholder="https://band.us/... (비워두면 버튼 숨김)">
+                    </div>
+
+                    <div class="dir-section-box">
+                        <span style="font-size:12px;font-weight:800;color:#f3d29b;">
+                            6. 학부모 타임캡슐 &amp; 감사 한 줄 답장 받을 곳 (선택 · 도장별 저장)
+                        </span>
+                        <p style="margin:0;font-size:11px;color:#b8aa9d;line-height:1.45;word-break:keep-all;">
+                            휴대폰 번호나 오픈채팅 주소를 입력하시면, 학부모님이 작성한 <strong>감사 한 줄 답장</strong>과 <strong>2037 타임캡슐</strong>이 관장님께 실제로 바로 전송됩니다.
+                        </p>
+                        <div>
+                            <label for="dirPhoneInput" style="display:block;font-size:11px;font-weight:800;color:#e8bc80;margin-bottom:4px;">
+                                📱 관장님 휴대폰 번호 (문자 답장 수신용)
+                            </label>
+                            <input id="dirPhoneInput" type="tel" class="inp-box" style="font-size:13px;font-weight:600;"
+                                   placeholder="예: 010-1234-5678">
+                        </div>
+                        <div>
+                            <label for="dirChatInput" style="display:block;font-size:11px;font-weight:800;color:#e8bc80;margin-bottom:4px;">
+                                💬 카카오톡 1:1 오픈채팅 링크 (선택)
+                            </label>
+                            <input id="dirChatInput" type="url" class="inp-box" style="font-size:12.5px;font-weight:500;"
+                                   placeholder="https://open.kakao.com/o/... (비워두면 문자/카톡 공유 사용)">
+                        </div>
                     </div>
 
                     <div style="display:flex;flex-direction:column;gap:8px;padding-top:4px;">
@@ -449,9 +594,10 @@
         </div>
     </main>
 
-    <!-- LAYER 2: PARENT BROADCAST DOCUMENTARY CINEMA VIEW (OST ONLY + ZERO-SHIFT PHOTOS) -->
+    <!-- LAYER 2: PARENT BROADCAST DOCUMENTARY CINEMA VIEW -->
     <main id="parentLayer" class="layer hidden">
         <div id="cinemaBox" class="cinema-box mood-arrive">
+            <div class="top-film-progress" aria-hidden="true"><div id="topProgFill" class="top-film-progress-fill"></div></div>
             <canvas id="filmCanvas" aria-hidden="true"></canvas>
             <div class="letterbox-bar top" aria-hidden="true"></div>
             <div class="letterbox-bar bot" aria-hidden="true"></div>
@@ -481,6 +627,10 @@
                 <p class="serif-kr" style="margin:0;font-size:13.5px;line-height:1.72;color:rgba(253,245,232,0.88);word-break:keep-all;max-width:310px;">
                     잠든 아이의 얼굴을 바라보던 어느 새벽,<br>진심을 담아 띄운 편지가 지금 막 도착했습니다.
                 </p>
+
+                <div id="arriveThumbBanner" class="arrive-thumb-banner hidden">
+                    <img id="arriveThumbImg" alt="도장 대표 사진">
+                </div>
 
                 <div id="envTrigger" role="button" tabindex="0" class="env-wrap">
                     <div class="env-float">
@@ -517,7 +667,7 @@
                 </p>
             </section>
 
-            <!-- Continuous Broadcast Cinema Player Stage (OST ONLY) -->
+            <!-- Continuous Broadcast Cinema Player Stage -->
             <section id="playerStage" class="player-stage hidden">
                 <div class="hud-row">
                     <div class="hud-btn" style="cursor:default;">
@@ -530,7 +680,6 @@
                 </div>
 
                 <div id="storyArea" class="story-area">
-                    <!-- Fixed 16:9 Landscape Photo Slot (Only shown if HQ added >=1 photo; stays locked height so text NEVER shifts!) -->
                     <div id="photoStageSlot" class="photo-stage-slot hidden">
                         <div id="photoFrameInner" class="photo-frame-inner">
                             <img id="scenePhotoImg" alt="따뜻한 도장 추억 사진">
@@ -541,26 +690,29 @@
                     <div id="chapterLbl" class="chapter-bar serif-kr">어느 새벽의 사진첩</div>
 
                     <div id="subBox" class="sub-box serif-kr">
-                        <p id="subPrev" class="sub-prev"></p>
                         <div id="subMain" class="sub-main"></div>
-                        <div id="subSign" class="sign-reveal hidden"></div>
+                        <div id="subSign" class="sign-reveal hidden">
+                            <span id="subSignDojang" class="sign-dojang"></span>
+                            <span id="subSignMaster" class="sign-master"></span>
+                        </div>
                     </div>
 
                     <div id="endCard" class="end-card hidden">
                         <a id="endBandLink" href="#" target="_blank" rel="noopener noreferrer" class="hidden"
-                           style="display:flex;align-items:center;justify-content:center;gap:6px;width:100%;margin-bottom:10px;padding:13px;border-radius:13px;background:linear-gradient(90deg,#157347,#198754);color:#fff;font-size:13.5px;font-weight:900;text-decoration:none;">
+                           style="display:flex;align-items:center;justify-content:center;gap:6px;width:100%;margin-bottom:9px;padding:12px;border-radius:13px;background:linear-gradient(90deg,#157347,#198754);color:#fff;font-size:13px;font-weight:900;text-decoration:none;">
                             <span>🌿</span><span id="endBandText">개인성장밴드 입장하기</span><span>→</span>
                         </a>
-                        <div id="promiseBtnWrap">
-                            <button id="promiseBtn" type="button"
-                                    style="width:100%;padding:13px;border-radius:13px;border:0;background:linear-gradient(90deg,#7c2d12,#9a3412);color:#fef3c7;font-size:13.5px;font-weight:900;cursor:pointer;">
-                                ❤️ 관장님께 감사 마음 전하기 &amp; 성장 기록 약속
+                        <div style="display:flex;flex-direction:column;gap:8px;">
+                            <button id="openCapsuleBtn" type="button"
+                                    style="width:100%;padding:13px 12px;border-radius:13px;border:0;background:linear-gradient(90deg,#7c2d12,#9a3412);color:#fef3c7;font-size:13px;font-weight:900;cursor:pointer;box-shadow:0 6px 16px rgba(124,45,18,0.28);">
+                                🕰️ 2037년 우리 아이 타임캡슐 남기기 &amp; 관장님께 전송
+                            </button>
+                            <button id="openReplyBtn" type="button"
+                                    style="width:100%;padding:12px;border-radius:13px;border:1.5px solid #b45309;background:#fff8eb;color:#7c2d12;font-size:13px;font-weight:900;cursor:pointer;">
+                                💌 관장님께 진짜 감사 한 줄 답장 보내기
                             </button>
                         </div>
-                        <div id="promiseDoneBox" class="hidden" style="padding:11px 12px;border-radius:13px;background:#fffbf2;border:1.5px solid #c99a5b;font-size:12.5px;font-weight:800;color:#7c2d12;">
-                            💌 따뜻한 마음이 전해졌습니다. 아이의 소중한 어린 시절을 진심으로 기록하겠습니다.
-                        </div>
-                        <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:10px;">
+                        <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:9px;">
                             <button id="endFullBtn" type="button" style="padding:10px;border-radius:11px;border:1px solid #c99a5b;background:#f7eedc;color:#5c4223;font-size:12px;font-weight:800;cursor:pointer;">📖 편지 전문</button>
                             <button id="endReplayBtn" type="button" style="padding:10px;border-radius:11px;border:1px solid #d6d3d1;background:#fff;color:#292524;font-size:12px;font-weight:800;cursor:pointer;">🔄 다시 보기</button>
                         </div>
@@ -573,9 +725,13 @@
                         <input id="progSlider" type="range" min="0" max="1000" value="0" class="slider">
                         <span id="tTot" style="font-size:11px;color:rgba(247,226,192,0.85);min-width:34px;text-align:right;">--:--</span>
                     </div>
-                    <div style="display:flex;align-items:center;justify-content:space-between;">
-                        <button id="ppBtn" type="button" class="hud-btn">⏸ 일시정지</button>
-                        <button id="skipEndBtn" type="button" class="hud-btn" style="opacity:0.88;">마지막 서명 보기</button>
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+                        <div style="display:flex;align-items:center;gap:5px;">
+                            <button id="prevCueBtn" type="button" class="hud-btn">◀ 이전</button>
+                            <button id="ppBtn" type="button" class="hud-btn">⏸ 일시정지</button>
+                            <button id="nextCueBtn" type="button" class="hud-btn">다음 ▶</button>
+                        </div>
+                        <button id="skipEndBtn" type="button" class="hud-btn" style="opacity:0.86;">마지막 서명</button>
                     </div>
                 </div>
             </section>
@@ -607,6 +763,108 @@
         </article>
     </div>
 
+    <!-- 2037 TIME CAPSULE MODAL (저장 + 관장님께 전송) -->
+    <div id="capsuleModal" class="modal-bg hidden">
+        <article class="paper-box" style="padding:20px 18px 24px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;padding-bottom:10px;margin-bottom:12px;border-bottom:1px solid rgba(154,107,47,0.25);">
+                <span style="font-size:14px;font-weight:900;color:#785324;">🕰️ 2037년 우리 아이 한 줄 타임캡슐</span>
+                <button id="closeCapsuleBtn" type="button" style="width:30px;height:30px;border-radius:9999px;border:0;background:rgba(120,83,36,0.14);color:#5c4223;font-weight:900;cursor:pointer;">✕</button>
+            </div>
+            <div id="capsuleFormStep" style="display:flex;flex-direction:column;gap:11px;">
+                <p style="margin:0;font-size:12.5px;line-height:1.6;color:#5c4223;">
+                    10년 뒤(2037년) 아이가 꺼내 볼 <strong>부모님의 한 줄</strong>을 남겨주세요. 예쁜 타임캡슐 엽서로 저장하고 관장님께 바로 보내실 수 있습니다.
+                </p>
+                <div>
+                    <label for="capChildName" style="display:block;font-size:12px;font-weight:800;color:#785324;margin-bottom:4px;">우리 아이 이름</label>
+                    <input id="capChildName" type="text" maxlength="16" class="modal-inp" placeholder="예: 지훈이 (또는 김지훈)">
+                </div>
+                <div>
+                    <label for="capMessage" style="display:block;font-size:12px;font-weight:800;color:#785324;margin-bottom:4px;">2037년의 아이에게 남기는 한 줄 (최대 90자)</label>
+                    <textarea id="capMessage" rows="3" maxlength="90" class="modal-inp" style="resize:none;line-height:1.6;"
+                              placeholder="예: 10년 뒤에도 지금처럼 환하게 웃으며 당당하게 자라 있길 엄마 아빠가 늘 응원해!"></textarea>
+                </div>
+                <div>
+                    <label for="capParentName" style="display:block;font-size:12px;font-weight:800;color:#785324;margin-bottom:4px;">보내는 분 (선택)</label>
+                    <input id="capParentName" type="text" maxlength="16" class="modal-inp" placeholder="예: 사랑하는 엄마 아빠가">
+                </div>
+                <button id="makeCapsuleBtn" type="button"
+                        style="width:100%;padding:13px;border-radius:13px;border:0;background:linear-gradient(90deg,#7c2d12,#9a3412);color:#fef3c7;font-size:13.5px;font-weight:900;cursor:pointer;">
+                    ✨ 타임캡슐 엽서 만들기
+                </button>
+            </div>
+            <div id="capsuleResultStep" class="hidden" style="display:flex;flex-direction:column;gap:10px;">
+                <img id="capsulePreviewImg" alt="2037 타임캡슐 엽서" class="capsule-preview-img">
+                <div style="display:flex;flex-direction:column;gap:7px;">
+                    <button id="saveCapsuleBtn" type="button"
+                            style="width:100%;padding:12px;border-radius:12px;border:0;background:linear-gradient(90deg,#cf9855,#e8bc80);color:#1a120d;font-size:13px;font-weight:900;cursor:pointer;">
+                        💾 타임캡슐 엽서 폰에 저장하기
+                    </button>
+                    <button id="sendCapsuleToMasterBtn" type="button"
+                            style="width:100%;padding:13px;border-radius:12px;border:0;background:linear-gradient(90deg,#7c2d12,#9a3412);color:#fef3c7;font-size:13px;font-weight:900;cursor:pointer;">
+                        📲 저장된 타임캡슐 관장님께 전송하기
+                    </button>
+                    <a id="capsuleBandLink" href="#" target="_blank" rel="noopener noreferrer" class="hidden"
+                       style="display:flex;align-items:center;justify-content:center;gap:5px;width:100%;padding:11px;border-radius:12px;background:#157347;color:#fff;font-size:12.5px;font-weight:900;text-decoration:none;">
+                        🌿 개인성장밴드에 타임캡슐 올리기 →
+                    </a>
+                    <button id="editCapsuleAgainBtn" type="button"
+                            style="width:100%;padding:9px;border-radius:10px;border:1px solid #d5bc96;background:#fff;color:#5c4223;font-size:12px;font-weight:800;cursor:pointer;">
+                        ✏️ 내용 다시 적기
+                    </button>
+                </div>
+            </div>
+        </article>
+    </div>
+
+    <!-- REAL THANK-YOU REPLY MODAL (관장님께 진짜 감사 한 줄 답장) -->
+    <div id="replyModal" class="modal-bg hidden">
+        <article class="paper-box" style="padding:20px 18px 24px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;padding-bottom:10px;margin-bottom:12px;border-bottom:1px solid rgba(154,107,47,0.25);">
+                <span id="replyModalTitle" style="font-size:14px;font-weight:900;color:#785324;">💌 관장님께 진짜 감사 한 줄 답장</span>
+                <button id="closeReplyBtn" type="button" style="width:30px;height:30px;border-radius:9999px;border:0;background:rgba(120,83,36,0.14);color:#5c4223;font-weight:900;cursor:pointer;">✕</button>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:10px;">
+                <p style="margin:0;font-size:12px;line-height:1.55;color:#5c4223;">
+                    아래 추천 문구를 누르거나 직접 작성하신 뒤 전송 버튼을 누르면 관장님께 실제로 전달됩니다.
+                </p>
+                <div style="display:flex;flex-direction:column;gap:5px;">
+                    <button type="button" class="quick-chip" data-q="관장님, 새벽 편지 읽고 눈물이 핑 돌았습니다. 늘 진심으로 지도해 주셔서 감사합니다.">
+                        “새벽 편지 읽고 눈물이 핑 돌았습니다. 늘 진심으로 지도해 주셔서 감사합니다.”
+                    </button>
+                    <button type="button" class="quick-chip" data-q="아이의 어린 시절을 소중히 기록해 주신다니 정말 든든합니다. 올해도 잘 부탁드립니다!">
+                        “아이의 어린 시절을 소중히 기록해 주신다니 정말 든든합니다. 올해도 잘 부탁드립니다!”
+                    </button>
+                    <button type="button" class="quick-chip" data-q="따뜻한 편지 감사드립니다. 아이와 함께 오래오래 간직하겠습니다.">
+                        “따뜻한 편지 감사드립니다. 아이와 함께 오래오래 간직하겠습니다.”
+                    </button>
+                </div>
+                <div>
+                    <label for="replySenderName" style="display:block;font-size:11.5px;font-weight:800;color:#785324;margin-bottom:4px;">보내는 분 (예: 지훈이 엄마 · 선택)</label>
+                    <input id="replySenderName" type="text" maxlength="20" class="modal-inp" placeholder="예: 지훈이 엄마">
+                </div>
+                <div>
+                    <label for="replyBodyInput" style="display:block;font-size:11.5px;font-weight:800;color:#785324;margin-bottom:4px;">관장님께 전할 한 줄 답장</label>
+                    <textarea id="replyBodyInput" rows="3" maxlength="180" class="modal-inp" style="resize:none;line-height:1.6;"
+                              placeholder="감사의 마음을 한 줄로 남겨주세요."></textarea>
+                </div>
+                <div style="display:flex;flex-direction:column;gap:7px;padding-top:2px;">
+                    <button id="sendReplySmsBtn" type="button" class="hidden"
+                            style="width:100%;padding:13px;border-radius:12px;border:0;background:linear-gradient(90deg,#7c2d12,#9a3412);color:#fef3c7;font-size:13.5px;font-weight:900;cursor:pointer;">
+                        📱 관장님께 문자로 바로 답장 보내기
+                    </button>
+                    <button id="sendReplyChatBtn" type="button" class="hidden"
+                            style="width:100%;padding:13px;border-radius:12px;border:0;background:#fee500;color:#191919;font-size:13.5px;font-weight:900;cursor:pointer;">
+                        💬 관장님 카톡(오픈채팅)으로 답장 보내기
+                    </button>
+                    <button id="sendReplyShareBtn" type="button"
+                            style="width:100%;padding:12px;border-radius:12px;border:1.5px solid #c99a5b;background:#fff8eb;color:#5c4223;font-size:13px;font-weight:900;cursor:pointer;">
+                        📤 카톡·메신저로 답장 공유 / 문구 복사
+                    </button>
+                </div>
+            </div>
+        </article>
+    </div>
+
     <div id="appToast" class="toast-bar">알림</div>
 
     <script>
@@ -615,8 +873,17 @@
             var A = window.__BH_APP__;
             var SHEET_ID = "14j0m3A2uq1oWAc9JYrzg5mlPLrxjh2lJXZk1USrGBFU";
             var SHEET_NAME = "시트1";
-            var CACHE_KEY_SHEET = "bh_dawn_sheet_cache_v8";
-            var CACHE_KEY_FORM  = "bh_dawn_dir_form_v8";
+            var CACHE_KEY_SHEET = "bh_dawn_sheet_cache_v11";
+            var SHEET_CACHE_TTL_MS = 10 * 60 * 1000; // 10분 유효 캐시
+            var CACHE_PREFIX_FORM = "bh_dawn_form_v11_";
+            var CACHE_LAST_CODE = "bh_dawn_last_code_v11";
+
+            function ensureKakaoInit() {
+                if (A.kakaoJsKey && window.Kakao && !window.Kakao.isInitialized()) {
+                    try { window.Kakao.init(A.kakaoJsKey); } catch (e) {}
+                }
+                return Boolean(window.Kakao && window.Kakao.isInitialized && window.Kakao.isInitialized());
+            }
 
             document.addEventListener("contextmenu", function (e) {
                 if (A.mode === "parent") e.preventDefault();
@@ -630,17 +897,22 @@
                 toast._t = setTimeout(function () { el.classList.remove("on"); }, 2900);
             }
 
-            // 1. GOOGLE SHEETS LIVE SYNC + LOCALSTORAGE CACHE
+            // 1. GOOGLE SHEETS LIVE SYNC + TTL CACHE + 5s TIMEOUT + CSV FALLBACK
             var membersMap = {};
             var sheetReady = false;
+            var sheetLoadTimer = null;
+            var sheetReqDone = false;
 
             try {
-                var cached = localStorage.getItem(CACHE_KEY_SHEET);
-                if (cached) {
-                    var parsedCache = JSON.parse(cached);
-                    if (parsedCache && typeof parsedCache === "object") {
-                        membersMap = parsedCache;
-                        sheetReady = true;
+                var cachedRaw = localStorage.getItem(CACHE_KEY_SHEET);
+                if (cachedRaw) {
+                    var parsedCache = JSON.parse(cachedRaw);
+                    if (parsedCache && parsedCache.data && typeof parsedCache.data === "object") {
+                        var age = Date.now() - Number(parsedCache.ts || 0);
+                        if (age >= 0 && age < SHEET_CACHE_TTL_MS) {
+                            membersMap = parsedCache.data;
+                            sheetReady = true;
+                        }
                     }
                 }
             } catch (e) {}
@@ -651,7 +923,26 @@
                 return Date.now() > new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 23, 59, 59).getTime();
             }
 
+            function parseCsvLine(line) {
+                var out = [], cur = "", inQ = false;
+                for (var i = 0; i < line.length; i++) {
+                    var ch = line[i];
+                    if (ch === '"') {
+                        if (inQ && line[i + 1] === '"') { cur += '"'; i++; }
+                        else { inQ = !inQ; }
+                    } else if (ch === "," && !inQ) {
+                        out.push(cur); cur = "";
+                    } else {
+                        cur += ch;
+                    }
+                }
+                out.push(cur);
+                return out;
+            }
+
             function applySheetRows(rows) {
+                sheetReqDone = true;
+                if (sheetLoadTimer) { clearTimeout(sheetLoadTimer); sheetLoadTimer = null; }
                 var map = {}, active = 0;
                 for (var i = 0; i < rows.length; i++) {
                     var r = rows[i];
@@ -668,7 +959,9 @@
                 }
                 membersMap = map;
                 sheetReady = true;
-                try { localStorage.setItem(CACHE_KEY_SHEET, JSON.stringify(map)); } catch (e) {}
+                try {
+                    localStorage.setItem(CACHE_KEY_SHEET, JSON.stringify({ ts: Date.now(), data: map }));
+                } catch (e) {}
 
                 var b = document.getElementById("sheetBadge");
                 if (b) b.textContent = "🟢 정회원 명부 연동 완료 (" + active + "개 도장)";
@@ -680,14 +973,47 @@
                             showBlocked("⛔ 현재 사용이 중지된 도장 링크입니다", "별하 본부 권한이 중지되어 열람할 수 없습니다.");
                         } else if (isExpired(rec.expiry)) {
                             showBlocked("⛔ 이용 기간이 만료된 도장 링크입니다", "해당 링크의 이용 기간이 종료되었습니다.");
+                        } else if (!A.master && rec.master) {
+                            A.master = rec.master;
+                            updateSignatureTexts();
+                            renderFullModal();
                         }
                     }
                 }
             }
 
-            window.__bhV8SheetCb = function (resp) {
+            function loadSheetCsvFallback() {
+                if (sheetReqDone) return;
+                var csvUrl = "https://" + "docs.google.com/spreadsheets/d/" + SHEET_ID +
+                             "/gviz/tq?tqx=out:csv&sheet=" + encodeURIComponent(SHEET_NAME) + "&_=" + Date.now();
+                var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+                var tId = ctrl ? setTimeout(function () { try { ctrl.abort(); } catch (e) {} }, 6000) : null;
+
+                fetch(csvUrl, ctrl ? { signal: ctrl.signal } : undefined)
+                    .then(function (r) { if (!r.ok) throw new Error("CSV_HTTP"); return r.text(); })
+                    .then(function (txt) {
+                        if (tId) clearTimeout(tId);
+                        var lines = txt.split(/\r?\n/), rows = [];
+                        for (var i = 0; i < lines.length; i++) {
+                            if (lines[i].trim()) rows.push(parseCsvLine(lines[i]));
+                        }
+                        if (rows.length) applySheetRows(rows);
+                        else throw new Error("CSV_EMPTY");
+                    })
+                    .catch(function () {
+                        if (tId) clearTimeout(tId);
+                        var b = document.getElementById("sheetBadge");
+                        if (b) {
+                            b.textContent = sheetReady
+                                ? "🟡 최근 캐시 명부 사용 중 (네트워크 지연)"
+                                : "🔴 명부 연결 지연 — 인증 버튼을 다시 눌러 재시도";
+                        }
+                    });
+            }
+
+            window.__bhV11SheetCb = function (resp) {
                 try {
-                    if (!resp || !resp.table || !resp.table.rows) return;
+                    if (!resp || !resp.table || !resp.table.rows) { loadSheetCsvFallback(); return; }
                     var out = [];
                     for (var i = 0; i < resp.table.rows.length; i++) {
                         var cs = resp.table.rows[i].c || [], row = [];
@@ -699,15 +1025,29 @@
                         out.push(row);
                     }
                     applySheetRows(out);
-                } catch (e) {}
+                } catch (e) {
+                    loadSheetCsvFallback();
+                }
             };
 
             function loadSheet() {
+                sheetReqDone = false;
+                if (sheetLoadTimer) { clearTimeout(sheetLoadTimer); sheetLoadTimer = null; }
+                var old = document.getElementById("bhSheetJsonp");
+                if (old && old.parentNode) old.parentNode.removeChild(old);
+
                 var sc = document.createElement("script");
+                sc.id = "bhSheetJsonp";
                 sc.async = true;
                 sc.src = "https://" + "docs.google.com/spreadsheets/d/" + SHEET_ID +
-                         "/gviz/tq?tqx=responseHandler:__bhV8SheetCb&sheet=" + encodeURIComponent(SHEET_NAME) + "&_=" + Date.now();
+                         "/gviz/tq?tqx=responseHandler:__bhV11SheetCb&sheet=" + encodeURIComponent(SHEET_NAME) + "&_=" + Date.now();
+                sc.onerror = loadSheetCsvFallback;
                 document.head.appendChild(sc);
+
+                // 5초 내 JSONP 응답이 없으면 CSV 백업 로더로 자동 전환
+                sheetLoadTimer = setTimeout(function () {
+                    if (!sheetReqDone) loadSheetCsvFallback();
+                }, 5000);
             }
 
             // 2. FULL-BLEED BROADCAST FILM ATMOSPHERE ENGINE
@@ -723,13 +1063,13 @@
                 filmCv.width = Math.max(320, box ? box.clientWidth : window.innerWidth);
                 filmCv.height = Math.max(560, box ? box.clientHeight : window.innerHeight);
                 if (!filmOrbs.length) {
-                    for (var i = 0; i < 34; i++) {
+                    for (var i = 0; i < 32; i++) {
                         var big = i % 4 === 0;
                         filmOrbs.push({
                             x: Math.random(), y: Math.random(),
-                            r: big ? (Math.random() * 44 + 22) : (Math.random() * 4.5 + 1.4),
-                            vx: (Math.random() - 0.5) * 0.00028,
-                            vy: -(Math.random() * 0.00045 + 0.00012),
+                            r: big ? (Math.random() * 44 + 22) : (Math.random() * 4.2 + 1.3),
+                            vx: (Math.random() - 0.5) * 0.00024,
+                            vy: -(Math.random() * 0.0004 + 0.0001),
                             ph: Math.random() * 6.28, big: big
                         });
                     }
@@ -739,13 +1079,13 @@
             function renderFilmFrame() {
                 if (filmCv && filmCx && !document.getElementById("parentLayer").classList.contains("hidden")) {
                     var w = filmCv.width, h = filmCv.height;
-                    filmTime += 0.012;
+                    filmTime += 0.01;
                     filmCx.clearRect(0, 0, w, h);
 
                     filmCx.save();
-                    var rayAlpha = filmMode === "dojang" || filmMode === "sunrise" ? 0.13 : 0.075;
+                    var rayAlpha = filmMode === "dojang" || filmMode === "sunrise" ? 0.11 : 0.065;
                     for (var rIdx = 0; rIdx < 3; rIdx++) {
-                        var sway = Math.sin(filmTime * 0.5 + rIdx * 1.6) * 28;
+                        var sway = Math.sin(filmTime * 0.45 + rIdx * 1.6) * 24;
                         var rx = w * (0.14 + rIdx * 0.28) + sway;
                         var gRay = filmCx.createLinearGradient(rx, 0, rx + w * 0.32, h * 0.85);
                         gRay.addColorStop(0, "rgba(255, 224, 168, " + (rayAlpha * (1 - rIdx * 0.18)).toFixed(3) + ")");
@@ -763,24 +1103,24 @@
                     filmCx.restore();
 
                     if (filmMode === "sunrise") {
-                        var sunPulse = 0.52 + Math.sin(filmTime * 0.7) * 0.08;
+                        var sunPulse = 0.48 + Math.sin(filmTime * 0.65) * 0.07;
                         var gSun = filmCx.createRadialGradient(w * 0.5, h * 0.88, 12, w * 0.5, h * 0.88, w * 0.85);
                         gSun.addColorStop(0, "rgba(255, 232, 178, " + sunPulse.toFixed(3) + ")");
-                        gSun.addColorStop(0.38, "rgba(235, 148, 78, 0.26)");
+                        gSun.addColorStop(0.38, "rgba(235, 148, 78, 0.22)");
                         gSun.addColorStop(1, "rgba(235, 148, 78, 0)");
                         filmCx.fillStyle = gSun;
                         filmCx.fillRect(0, 0, w, h);
                     } else if (filmMode === "future") {
                         var gHalo = filmCx.createRadialGradient(w * 0.5, h * 0.32, 10, w * 0.5, h * 0.32, w * 0.65);
-                        gHalo.addColorStop(0, "rgba(255, 224, 166, 0.20)");
+                        gHalo.addColorStop(0, "rgba(255, 224, 166, 0.18)");
                         gHalo.addColorStop(1, "rgba(255, 224, 166, 0)");
                         filmCx.fillStyle = gHalo;
                         filmCx.fillRect(0, 0, w, h);
                     } else {
                         var lampY = filmMode === "sleep" ? h * 0.24 : h * 0.34;
                         var gWarm = filmCx.createRadialGradient(w * 0.5, lampY, 8, w * 0.5, lampY, w * 0.72);
-                        gWarm.addColorStop(0, "rgba(255, 212, 148, 0.16)");
-                        gWarm.addColorStop(0.55, "rgba(218, 136, 72, 0.06)");
+                        gWarm.addColorStop(0, "rgba(255, 212, 148, 0.14)");
+                        gWarm.addColorStop(0.55, "rgba(218, 136, 72, 0.05)");
                         gWarm.addColorStop(1, "rgba(218, 136, 72, 0)");
                         filmCx.fillStyle = gWarm;
                         filmCx.fillRect(0, 0, w, h);
@@ -788,8 +1128,8 @@
 
                     for (var i = 0; i < filmOrbs.length; i++) {
                         var o = filmOrbs[i];
-                        o.ph += 0.014;
-                        o.x += o.vx + Math.sin(o.ph) * 0.00018;
+                        o.ph += 0.012;
+                        o.x += o.vx + Math.sin(o.ph) * 0.00015;
                         o.y += o.vy;
                         if (o.y < -0.08) { o.y = 1.08; o.x = Math.random(); }
                         if (o.x < -0.08) o.x = 1.08;
@@ -797,8 +1137,8 @@
 
                         var px = o.x * w, py = o.y * h;
                         var alpha = o.big
-                            ? (0.045 + (Math.sin(o.ph) + 1) * 0.038)
-                            : (0.22 + (Math.sin(o.ph * 1.4) + 1) * 0.22);
+                            ? (0.04 + (Math.sin(o.ph) + 1) * 0.032)
+                            : (0.2 + (Math.sin(o.ph * 1.4) + 1) * 0.18);
 
                         if (o.big) {
                             var gb = filmCx.createRadialGradient(px, py, 0, px, py, o.r);
@@ -835,6 +1175,27 @@
                 return String(rawText || "").replace(/\{\{DOJANG\}\}/g, A.dojang || "도장");
             }
 
+            function formatMasterSign(rawMaster) {
+                var m = String(rawMaster || "").trim();
+                if (!m) return "";
+                if (/올림$|드림$/.test(m)) return m;
+                if (/(관장님|관장|사범님|사범|지도진|원장님|원장|대표님|대표)$/.test(m)) return m + " 올림";
+                return m + " 관장 올림";
+            }
+
+            function updateSignatureTexts() {
+                var mSign = formatMasterSign(A.master);
+                var djEl = document.getElementById("subSignDojang");
+                var msEl = document.getElementById("subSignMaster");
+                if (djEl) djEl.textContent = A.dojang;
+                if (msEl) {
+                    msEl.textContent = mSign;
+                    msEl.classList.toggle("hidden", !mSign);
+                }
+                var openDj = document.getElementById("docOpenDojang");
+                if (openDj) openDj.textContent = mSign ? (A.dojang + " · " + mSign) : (A.dojang + " 드림");
+            }
+
             function buildMistRevealHtml(rawText) {
                 var resolved = resolveCueText(rawText);
                 var lines = resolved.split("\n");
@@ -852,11 +1213,12 @@
                             safe = safe.split(kw).join('<span class="warm-hl">' + kw + '</span>');
                         }
                     }
-                    var delay = (step * 0.62).toFixed(2);
+                    // Calm, unhurried 1.32s per line pacing with 0.35s opening breath
+                    var delay = (0.35 + step * 1.32).toFixed(2);
                     out.push('<span class="reveal-line" style="animation-delay:' + delay + 's">' + safe + '</span>');
                     step++;
                 }
-                return out.join("");
+                return { html: out.join(""), lineCount: step };
             }
 
             // 3. COMPLETE VERBATIM 2027.01 LETTER (17 EMOTIONAL CINEMA CUES)
@@ -880,25 +1242,31 @@
                 { lbl: "2027년 1월, 부모의 마음으로", mood: "mood-sunrise", art: "sunrise", lvl: 2, isFinal: true, climax: true, txt: "2027년 1월,\n한 아이의 지도자이기 이전에\n똑같이 자녀를 사랑하는 부모의 마음으로…." }
             ];
 
-            var CUE_RANGES = (function () {
-                var w = [], tot = 0;
+            // Dynamic Breathable Reading-Pace Timeline (~3m 10s total)
+            var CUE_TIMINGS = (function () {
+                var durs = [], tot = 0;
                 for (var i = 0; i < CUES.length; i++) {
-                    var n = CUES[i].txt.replace(/\s+/g, "").length + 18;
-                    w.push(n); tot += n;
+                    var lines = CUES[i].txt.split("\n").filter(function (s) { return s.trim().length > 0; });
+                    var charLen = CUES[i].txt.replace(/\s+/g, "").length;
+                    var d = (lines.length * 1.45) + (charLen * 0.055) + (CUES[i].isFinal ? 6.5 : 4.2);
+                    durs.push(d);
+                    tot += d;
                 }
                 var arr = [], acc = 0;
-                for (var j = 0; j < w.length; j++) {
-                    arr.push({ s: acc / tot, e: (acc + w[j]) / tot });
-                    acc += w[j];
+                for (var j = 0; j < durs.length; j++) {
+                    arr.push({ s: acc / tot, e: (acc + durs[j]) / tot, startSec: acc, durSec: durs[j] });
+                    acc += durs[j];
                 }
-                return arr;
+                return { ranges: arr, totalSec: Math.round(tot) };
             })();
+            var CUE_RANGES = CUE_TIMINGS.ranges;
 
-            // 4. 20-YEAR FILM COMPOSER OST ENGINE (PURE ORCHESTRAL OST ONLY)
+            // 4. FILM COMPOSER ORCHESTRAL OST ENGINE
             var audioCtx = null, bgmGain = null, reverbIn = null, bgmTimer = null;
             var isMuted = false, isPaused = false;
             var playToken = 0, rafId = null, curCue = -1, lastPhotoSrc = "";
-            var bgmStartMs = 0, bgmElapsed = 0, BGM_DUR = 96;
+            var cueFadeTimer = null, photoSwapTimer = null;
+            var bgmStartMs = 0, bgmElapsed = 0, BGM_DUR = CUE_TIMINGS.totalSec;
             var ostIntensity = 0;
 
             function ensureCtx() {
@@ -1010,7 +1378,31 @@
             function stopPlayback() {
                 playToken++;
                 if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
+                if (cueFadeTimer) { clearTimeout(cueFadeTimer); cueFadeTimer = null; }
+                if (photoSwapTimer) { clearTimeout(photoSwapTimer); photoSwapTimer = null; }
             }
+
+            // 외부 이미지 로드 실패 시 엑박 대신 자연스럽게 숨김 (따뜻한 기본 배경 유지)
+            document.getElementById("scenePhotoImg").addEventListener("error", function () {
+                document.getElementById("photoFrameInner").classList.remove("visible");
+            });
+            document.getElementById("arriveThumbImg").addEventListener("error", function () {
+                document.getElementById("arriveThumbBanner").classList.add("hidden");
+            });
+
+            // 카톡 답장 등 백그라운드 전환 시 자동 일시정지 (돌아왔을 때 끝으로 점프하는 현상 방지)
+            document.addEventListener("visibilitychange", function () {
+                if (A.mode !== "parent") return;
+                var playerVisible = !document.getElementById("playerStage").classList.contains("hidden");
+                if (!playerVisible) return;
+                if (document.hidden) {
+                    if (!isPaused) {
+                        isPaused = true;
+                        stopBgm();
+                        syncHud();
+                    }
+                }
+            });
 
             function updateScenePhoto(artKey) {
                 if (!A.hasAnyPhotos) return;
@@ -1020,12 +1412,13 @@
                 if (nextSrc === lastPhotoSrc) return;
                 lastPhotoSrc = nextSrc;
 
+                if (photoSwapTimer) { clearTimeout(photoSwapTimer); photoSwapTimer = null; }
+
                 if (!nextSrc) {
-                    // No photo for this chapter -> smoothly reveal pure warm background with 0px layout shift
                     frame.classList.remove("visible");
                 } else {
                     frame.classList.remove("visible");
-                    setTimeout(function () {
+                    photoSwapTimer = setTimeout(function () {
                         if (lastPhotoSrc === nextSrc) {
                             imgEl.src = nextSrc;
                             frame.classList.add("visible");
@@ -1038,7 +1431,7 @@
                 if (idx === curCue) return;
                 idx = Math.max(0, Math.min(CUES.length - 1, idx));
                 curCue = idx;
-                var c = CUES[idx], prev = idx > 0 ? CUES[idx - 1] : null;
+                var c = CUES[idx];
                 ostIntensity = c.lvl || 0;
                 filmMode = c.art || "sunrise";
                 var cBox = document.getElementById("cinemaBox");
@@ -1046,24 +1439,27 @@
 
                 updateScenePhoto(c.art);
 
+                if (cueFadeTimer) { clearTimeout(cueFadeTimer); cueFadeTimer = null; }
                 var box = document.getElementById("subBox");
                 box.classList.add("fade");
-                setTimeout(function () {
+                cueFadeTimer = setTimeout(function () {
                     document.getElementById("chapterLbl").textContent = c.lbl;
-                    var prevLines = prev ? resolveCueText(prev.txt).split("\n").filter(Boolean) : [];
-                    document.getElementById("subPrev").textContent = prevLines.length ? prevLines[prevLines.length - 1] : "";
                     var mainEl = document.getElementById("subMain");
                     mainEl.classList.toggle("climax", Boolean(c.climax));
-                    mainEl.innerHTML = buildMistRevealHtml(c.txt);
+                    var built = buildMistRevealHtml(c.txt);
+                    mainEl.innerHTML = built.html;
+
                     var sg = document.getElementById("subSign");
                     if (c.isFinal) {
-                        sg.textContent = A.dojang;
+                        updateSignatureTexts();
+                        var signDelay = (0.65 + built.lineCount * 1.32).toFixed(2);
+                        sg.style.animationDelay = signDelay + "s";
                         sg.classList.remove("hidden");
                     } else {
                         sg.classList.add("hidden");
                     }
                     box.classList.remove("fade");
-                }, 320);
+                }, 460);
             }
 
             function showEndCard() {
@@ -1080,6 +1476,8 @@
                 r = Math.max(0, Math.min(1, r));
                 var sl = document.getElementById("progSlider");
                 if (document.activeElement !== sl) sl.value = Math.round(r * 1000);
+                var topFill = document.getElementById("topProgFill");
+                if (topFill) topFill.style.width = (r * 100).toFixed(2) + "%";
                 document.getElementById("tCur").textContent = fmtTime(cur);
                 document.getElementById("tTot").textContent = fmtTime(tot);
                 for (var i = 0; i < CUE_RANGES.length; i++) {
@@ -1087,7 +1485,18 @@
                         showCue(i); break;
                     }
                 }
-                if (r >= 0.96) showEndCard();
+                if (r >= 0.985) showEndCard();
+            }
+
+            function jumpToCueIndex(targetIdx) {
+                targetIdx = Math.max(0, Math.min(CUES.length - 1, targetIdx));
+                var startSec = CUE_RANGES[targetIdx].startSec + 0.05;
+                bgmElapsed = startSec;
+                bgmStartMs = performance.now() - bgmElapsed * 1000;
+                if (targetIdx < CUES.length - 1) {
+                    document.getElementById("endCard").classList.add("hidden");
+                }
+                syncRatio(bgmElapsed / BGM_DUR, bgmElapsed, BGM_DUR);
             }
 
             function syncHud() {
@@ -1124,7 +1533,13 @@
                     var txt = resolveCueText(c.txt);
                     return "<p>" + txt.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/\n/g,"<br>") + "</p>";
                 });
-                html.push("<p style='margin-top:18px;font-size:17px;font-weight:900;color:#7c2d12;'>" + A.dojang.replace(/</g,"&lt;") + "</p>");
+                var mSign = formatMasterSign(A.master);
+                html.push(
+                    "<div style='margin-top:22px;padding-top:14px;border-top:1px solid rgba(154,107,47,0.3);'>" +
+                        "<div style='font-size:17px;font-weight:900;color:#7c2d12;'>" + A.dojang.replace(/</g,"&lt;") + "</div>" +
+                        (mSign ? "<div style='margin-top:4px;font-size:14.5px;font-weight:700;color:#5c4223;'>" + mSign.replace(/</g,"&lt;") + "</div>" : "") +
+                    "</div>"
+                );
                 document.getElementById("fullModalBody").innerHTML = html.join("");
             }
 
@@ -1150,8 +1565,8 @@
                 }
                 if (A.mode === "parent") {
                     document.getElementById("coverDojang").textContent = A.dojang;
-                    document.getElementById("envStampFrom").textContent = "From. " + A.dojang;
-                    document.getElementById("docOpenDojang").textContent = A.dojang + " 드림";
+                    document.getElementById("envStampFrom").textContent = "From. " + A.dojang + (A.master ? " · " + A.master : "");
+                    updateSignatureTexts();
                     document.getElementById("arriveStage").classList.remove("hidden");
                     document.getElementById("playerStage").classList.add("hidden");
                     document.getElementById("docOpenCard").classList.add("hidden");
@@ -1159,11 +1574,19 @@
                     document.getElementById("cinemaBox").className = "cinema-box mood-arrive";
                     document.getElementById("envTrigger").classList.remove("opening");
 
-                    // Lock photo slot geometry ONLY if at least 1 landscape photo was added
                     var photoSlot = document.getElementById("photoStageSlot");
                     var storyArea = document.getElementById("storyArea");
                     photoSlot.classList.toggle("hidden", !A.hasAnyPhotos);
                     storyArea.classList.toggle("has-photos", Boolean(A.hasAnyPhotos));
+
+                    var thumbBanner = document.getElementById("arriveThumbBanner");
+                    var thumbImg = document.getElementById("arriveThumbImg");
+                    if (A.thumbUrl) {
+                        thumbImg.src = A.thumbUrl;
+                        thumbBanner.classList.remove("hidden");
+                    } else {
+                        thumbBanner.classList.add("hidden");
+                    }
 
                     filmMode = "arrive";
                     initFilmCanvas();
@@ -1191,7 +1614,7 @@
                         openingNow = false;
                         startLetterPlayback();
                         setTimeout(function () { docCard.classList.add("hidden"); }, 1150);
-                    }, 2100);
+                    }, 2200);
                 }, 860);
             }
             document.getElementById("envTrigger").addEventListener("click", openEnv);
@@ -1201,37 +1624,38 @@
                 isPaused = !isPaused;
                 if (!isPaused) {
                     bgmStartMs = performance.now() - bgmElapsed * 1000;
+                    if (!isMuted && !bgmTimer) startBgm();
+                } else {
+                    stopBgm();
                 }
                 syncHud();
             });
-
             document.getElementById("progSlider").addEventListener("input", function () {
                 var r = Number(this.value) / 1000;
                 bgmElapsed = r * BGM_DUR;
                 bgmStartMs = performance.now() - bgmElapsed * 1000;
                 syncRatio(r, bgmElapsed, BGM_DUR);
             });
-
             document.getElementById("muteBtn").addEventListener("click", function () {
                 isMuted = !isMuted;
-                if (isMuted) { stopBgm(); }
-                else { startBgm(); }
+                if (isMuted) { stopBgm(); } else { startBgm(); }
                 syncHud();
             });
-            document.getElementById("skipEndBtn").addEventListener("click", function () {
-                showCue(CUES.length - 1); showEndCard();
+            document.getElementById("prevCueBtn").addEventListener("click", function () {
+                jumpToCueIndex(Math.max(0, curCue - 1));
             });
-            document.getElementById("promiseBtn").addEventListener("click", function () {
-                playPiano(523.25, 0, 1.5, 0.24); playPiano(659.25, 0.14, 1.8, 0.24); playPiano(783.99, 0.3, 2.2, 0.22);
-                document.getElementById("promiseBtnWrap").classList.add("hidden");
-                document.getElementById("promiseDoneBox").classList.remove("hidden");
+            document.getElementById("nextCueBtn").addEventListener("click", function () {
+                if (curCue >= CUES.length - 1) { showEndCard(); }
+                else { jumpToCueIndex(curCue + 1); }
+            });
+            document.getElementById("skipEndBtn").addEventListener("click", function () {
+                jumpToCueIndex(CUES.length - 1);
+                showEndCard();
             });
             document.getElementById("fullReadTopBtn").addEventListener("click", function () { document.getElementById("fullModal").classList.remove("hidden"); });
             document.getElementById("endFullBtn").addEventListener("click", function () { document.getElementById("fullModal").classList.remove("hidden"); });
             document.getElementById("closeFullBtn").addEventListener("click", function () { document.getElementById("fullModal").classList.add("hidden"); });
             document.getElementById("endReplayBtn").addEventListener("click", function () {
-                document.getElementById("promiseBtnWrap").classList.remove("hidden");
-                document.getElementById("promiseDoneBox").classList.add("hidden");
                 startBgm(); startLetterPlayback();
             });
             document.getElementById("backToDirBtn").addEventListener("click", function () {
@@ -1239,25 +1663,604 @@
             });
             document.getElementById("blkGoDirBtn").addEventListener("click", function () { A.mode = "director"; route(); });
 
-            // 6. DIRECTOR PORTAL LOGIC
+            // 5-B. 2037 TIME CAPSULE CARD GENERATOR & REAL DIRECTOR REPLY ENGINE
+            var lastCapsuleDataUrl = "";
+            var lastCapsuleChild = "";
+            var lastCapsuleMsg = "";
+            var lastCapsuleParent = "";
+
+            function openSmsToMaster(bodyText) {
+                var num = String(A.phone || "").replace(/[^0-9]/g, "");
+                if (!num) return false;
+                var isIos = /iPad|iPhone|iPod/i.test(navigator.userAgent || "");
+                var sep = isIos ? "&" : "?";
+                window.location.href = "sms:" + num + sep + "body=" + encodeURIComponent(bodyText);
+                return true;
+            }
+
+            function wrapCanvasLines(ctx, text, maxW) {
+                var words = String(text || "").split(""), lines = [], cur = "";
+                for (var i = 0; i < words.length; i++) {
+                    var ch = words[i];
+                    if (ch === "\n") { lines.push(cur); cur = ""; continue; }
+                    if (ctx.measureText(cur + ch).width > maxW && cur.length > 0) {
+                        lines.push(cur); cur = ch;
+                    } else {
+                        cur += ch;
+                    }
+                }
+                if (cur) lines.push(cur);
+                return lines;
+            }
+
+            function renderTimeCapsulePng(childName, msgText, parentName) {
+                var c = document.createElement("canvas");
+                c.width = 1080; c.height = 1350;
+                var ctx = c.getContext("2d");
+
+                // Warm dawn-to-sunrise editorial background
+                var bg = ctx.createLinearGradient(0, 0, 0, 1350);
+                bg.addColorStop(0, "#1d1410");
+                bg.addColorStop(0.5, "#42291c");
+                bg.addColorStop(1, "#7c4c2c");
+                ctx.fillStyle = bg;
+                ctx.fillRect(0, 0, 1080, 1350);
+
+                // Soft warm glow halo
+                var halo = ctx.createRadialGradient(540, 420, 40, 540, 420, 560);
+                halo.addColorStop(0, "rgba(255, 226, 174, 0.24)");
+                halo.addColorStop(1, "rgba(255, 226, 174, 0)");
+                ctx.fillStyle = halo;
+                ctx.fillRect(0, 0, 1080, 1350);
+
+                // Inner parchment card frame
+                ctx.fillStyle = "rgba(253, 248, 238, 0.96)";
+                ctx.strokeStyle = "#d4a66a";
+                ctx.lineWidth = 4;
+                ctx.beginPath();
+                ctx.roundRect ? ctx.roundRect(76, 92, 928, 1166, 36) : ctx.rect(76, 92, 928, 1166);
+                ctx.fill();
+                ctx.stroke();
+
+                // Delicate inner gold hairline
+                ctx.strokeStyle = "rgba(180, 130, 70, 0.35)";
+                ctx.lineWidth = 1.5;
+                ctx.strokeRect(102, 118, 876, 1114);
+
+                ctx.textAlign = "center";
+                ctx.fillStyle = "#9a6b2f";
+                ctx.font = "700 24px Georgia, serif";
+                ctx.fillText("2027. 01  →  2037. 01 · TIME CAPSULE", 540, 200);
+
+                ctx.fillStyle = "#3b281c";
+                ctx.font = "700 48px 'Gowun Batang', Batang, serif";
+                ctx.fillText("10년 뒤, " + childName + "에게", 540, 290);
+
+                // Gold divider
+                ctx.strokeStyle = "#cf9855";
+                ctx.lineWidth = 2;
+                ctx.beginPath(); ctx.moveTo(450, 336); ctx.lineTo(630, 336); ctx.stroke();
+
+                // Main parent message
+                ctx.fillStyle = "#241c16";
+                ctx.font = "700 40px 'Gowun Batang', Batang, serif";
+                var lines = wrapCanvasLines(ctx, "“" + msgText + "”", 740);
+                var startY = 470 - Math.min(3, lines.length) * 20;
+                for (var i = 0; i < lines.length; i++) {
+                    ctx.fillText(lines[i], 540, startY + i * 74);
+                }
+
+                // Parent signature
+                ctx.fillStyle = "#7c2d12";
+                ctx.font = "700 32px 'Gowun Batang', Batang, serif";
+                ctx.fillText("— " + (parentName || "사랑하는 부모님이") + " —", 540, 910);
+
+                // Footer dojang & master seal
+                ctx.strokeStyle = "rgba(180, 130, 70, 0.35)";
+                ctx.beginPath(); ctx.moveTo(220, 1005); ctx.lineTo(860, 1005); ctx.stroke();
+
+                ctx.fillStyle = "#5c4223";
+                ctx.font = "700 28px 'Gowun Batang', Batang, serif";
+                ctx.fillText(A.dojang + " · 개인성장밴드 기록", 540, 1072);
+
+                var mSign = formatMasterSign(A.master);
+                if (mSign) {
+                    ctx.fillStyle = "#8a6842";
+                    ctx.font = "400 24px 'Gowun Batang', Batang, serif";
+                    ctx.fillText(mSign, 540, 1122);
+                }
+
+                ctx.fillStyle = "#1B5574";
+                ctx.font = "800 20px sans-serif";
+                ctx.fillText("• BYEOLHA", 540, 1192);
+
+                return c.toDataURL("image/png");
+            }
+
+            function downloadCapsulePng() {
+                if (!lastCapsuleDataUrl) return;
+                var a = document.createElement("a");
+                a.href = lastCapsuleDataUrl;
+                a.download = "2037_타임캡슐_" + (lastCapsuleChild || "우리아이") + ".png";
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+            }
+
+            function dataUrlToFile(dataUrl, filename) {
+                try {
+                    var arr = dataUrl.split(","), mime = arr[0].match(/:(.*?);/)[1];
+                    var bstr = atob(arr[1]), n = bstr.length, u8 = new Uint8Array(n);
+                    while (n--) u8[n] = bstr.charCodeAt(n);
+                    return new File([u8], filename, { type: mime });
+                } catch (e) { return null; }
+            }
+
+            document.getElementById("openCapsuleBtn").addEventListener("click", function () {
+                document.getElementById("capsuleFormStep").classList.remove("hidden");
+                document.getElementById("capsuleResultStep").classList.add("hidden");
+                document.getElementById("capsuleModal").classList.remove("hidden");
+            });
+            document.getElementById("closeCapsuleBtn").addEventListener("click", function () {
+                document.getElementById("capsuleModal").classList.add("hidden");
+            });
+            document.getElementById("editCapsuleAgainBtn").addEventListener("click", function () {
+                document.getElementById("capsuleFormStep").classList.remove("hidden");
+                document.getElementById("capsuleResultStep").classList.add("hidden");
+            });
+            document.getElementById("makeCapsuleBtn").addEventListener("click", function () {
+                var child = document.getElementById("capChildName").value.trim();
+                var msg = document.getElementById("capMessage").value.trim();
+                var parent = document.getElementById("capParentName").value.trim();
+                if (!child) { toast("❗ 우리 아이 이름을 입력해 주세요."); return; }
+                if (!msg) { toast("❗ 2037년의 아이에게 남길 한 줄을 적어주세요."); return; }
+
+                lastCapsuleChild = child;
+                lastCapsuleMsg = msg;
+                lastCapsuleParent = parent || "사랑하는 부모님이";
+                lastCapsuleDataUrl = renderTimeCapsulePng(lastCapsuleChild, lastCapsuleMsg, lastCapsuleParent);
+
+                document.getElementById("capsulePreviewImg").src = lastCapsuleDataUrl;
+                var cb = document.getElementById("capsuleBandLink");
+                if (A.bandUrl) { cb.href = A.bandUrl; cb.classList.remove("hidden"); }
+                else { cb.classList.add("hidden"); }
+
+                document.getElementById("capsuleFormStep").classList.add("hidden");
+                document.getElementById("capsuleResultStep").classList.remove("hidden");
+                playPiano(523.25, 0, 1.5, 0.22); playPiano(659.25, 0.14, 1.8, 0.22); playPiano(783.99, 0.3, 2.2, 0.2);
+                toast("✨ 2037 타임캡슐 엽서가 완성되었습니다!");
+            });
+
+            document.getElementById("saveCapsuleBtn").addEventListener("click", function () {
+                downloadCapsulePng();
+                toast("💾 타임캡슐 엽서가 저장되었습니다!");
+            });
+
+            document.getElementById("sendCapsuleToMasterBtn").addEventListener("click", function () {
+                if (!lastCapsuleDataUrl) return;
+                var capText = "🕰️ [2037 타임캡슐 · " + A.dojang + "]\n" +
+                    "10년 뒤 " + lastCapsuleChild + "에게:\n“" + lastCapsuleMsg + "”\n(" + lastCapsuleParent + ")";
+
+                // 1) 모바일 네이티브 파일 공유(카톡/문자로 엽서 이미지 + 글 동시 전송)
+                var file = dataUrlToFile(lastCapsuleDataUrl, "2037_타임캡슐_" + lastCapsuleChild + ".png");
+                if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+                    navigator.share({
+                        title: "2037 우리 아이 타임캡슐",
+                        text: capText,
+                        files: [file]
+                    }).catch(function () {
+                        downloadCapsulePng();
+                        if (A.phone) openSmsToMaster(capText);
+                        else copySafe(capText);
+                    });
+                    return;
+                }
+
+                // 2) 파일 공유 미지원 기기: 엽서 자동 저장 + 관장님 문자/오픈채팅/복사 연결
+                downloadCapsulePng();
+                if (A.phone) {
+                    toast("💾 엽서가 저장되었습니다! 관장님 문자 창을 엽니다.");
+                    setTimeout(function () { openSmsToMaster(capText + "\n(방금 저장된 타임캡슐 엽서 사진을 첨부해 보내주세요!)"); }, 500);
+                } else if (A.chatUrl) {
+                    copySafe(capText);
+                    toast("💾 엽서 저장 + 문구 복사 완료! 관장님 오픈채팅으로 이동합니다.");
+                    setTimeout(function () { window.open(A.chatUrl, "_blank", "noopener"); }, 600);
+                } else {
+                    copySafe(capText);
+                    toast("💾 엽서 저장 + 문구 복사 완료! 도장 카톡방에 붙여넣어 보내주세요.");
+                }
+            });
+
+            // Real Reply Modal
+            document.getElementById("openReplyBtn").addEventListener("click", function () {
+                var mLabel = A.master ? (A.master + " 관장님") : (A.dojang + " 관장님");
+                document.getElementById("replyModalTitle").textContent = "💌 " + mLabel + "께 감사 한 줄 답장";
+                document.getElementById("sendReplySmsBtn").classList.toggle("hidden", !A.phone);
+                document.getElementById("sendReplyChatBtn").classList.toggle("hidden", !A.chatUrl);
+                document.getElementById("replyModal").classList.remove("hidden");
+            });
+            document.getElementById("closeReplyBtn").addEventListener("click", function () {
+                document.getElementById("replyModal").classList.add("hidden");
+            });
+            var qChips = document.querySelectorAll("#replyModal .quick-chip");
+            for (var qi = 0; qi < qChips.length; qi++) {
+                qChips[qi].addEventListener("click", function () {
+                    document.getElementById("replyBodyInput").value = this.getAttribute("data-q") || "";
+                });
+            }
+
+            function buildReplyFullText() {
+                var body = document.getElementById("replyBodyInput").value.trim();
+                var sender = document.getElementById("replySenderName").value.trim();
+                if (!body) { toast("❗ 관장님께 전할 감사 한 줄을 입력해 주세요."); return ""; }
+                return "💌 [" + A.dojang + " 새벽 편지 답장]\n" + body + (sender ? ("\n— " + sender + " 올림") : "");
+            }
+
+            document.getElementById("sendReplySmsBtn").addEventListener("click", function () {
+                var txt = buildReplyFullText();
+                if (!txt) return;
+                openSmsToMaster(txt);
+                toast("📱 관장님 문자 앱으로 답장을 연결했습니다!");
+            });
+
+            document.getElementById("sendReplyChatBtn").addEventListener("click", function () {
+                var txt = buildReplyFullText();
+                if (!txt) return;
+                copySafe(txt);
+                toast("💬 답장 문구가 복사되었습니다! 열리는 오픈채팅방에 붙여넣어 보내주세요.");
+                setTimeout(function () { window.open(A.chatUrl, "_blank", "noopener"); }, 500);
+            });
+
+            document.getElementById("sendReplyShareBtn").addEventListener("click", function () {
+                var txt = buildReplyFullText();
+                if (!txt) return;
+                if (navigator.share) {
+                    navigator.share({ title: A.dojang + " 관장님께 답장", text: txt }).catch(function () { copySafe(txt); });
+                } else {
+                    copySafe(txt);
+                }
+            });
+
+            // 6. DIRECTOR PORTAL LOGIC (도장 코드별 100% 격리 + 업로드 중 발송 잠금 + 12초 타임아웃)
             var activeMember = null;
+            var DIR_SLOTS = [{"key":"album","title":"1구간 · 새벽 사진첩","desc":"어린 시절 앨범·미안함과 고마움"},{"key":"sleep","title":"2구간 · 잠든 아이 얼굴","desc":"곤히 잠든 아이를 바라보는 구간"},{"key":"dojang","title":"3구간 · 우리 도장 아이들","desc":"도장 문을 열고 달려오는 아이들"},{"key":"journal","title":"4구간 · 마음을 담는 기록","desc":"행복·용기·따뜻한 마음을 기록"},{"key":"future","title":"5구간 · 5년·10년 후","desc":"먼 훗날 기록을 펼쳐보는 구간"},{"key":"sunrise","title":"6구간 · 개인성장밴드·서명","desc":"2027년 1월 마지막 서명 구간"}];
+            var dirCustomThumb = { preview: "", shareUrl: "" };
+            var dirCustomPhotos = {};
+            var pendingUploads = 0;
+
+            document.getElementById("dirThumbSection").classList.toggle("hidden", !A.allowDirThumb);
+            document.getElementById("dirPhotosSection").classList.toggle("hidden", !A.allowDirPhotos);
+            if (A.isSimMode) {
+                document.getElementById("simQuickUnlockBtn").classList.remove("hidden");
+            }
+
+            function syncUploadLockUi() {
+                var shareBtn = document.getElementById("shareKakaoNowBtn");
+                var copyBtn = document.getElementById("copyParentLinkBtn");
+                if (pendingUploads > 0) {
+                    shareBtn.disabled = true;
+                    copyBtn.disabled = true;
+                    shareBtn.textContent = "⏳ 사진 업로드 중... 잠시만 기다려 주세요 (" + pendingUploads + "장)";
+                    copyBtn.textContent = "⏳ 업로드 대기 중";
+                } else {
+                    shareBtn.disabled = false;
+                    copyBtn.disabled = false;
+                    shareBtn.textContent = "📲 학부모님께 카톡·문자로 바로 보내기";
+                    copyBtn.textContent = "📋 문구+링크 복사";
+                }
+            }
+
+            function resetDirFormState() {
+                dirCustomThumb = { preview: "", shareUrl: "" };
+                dirCustomPhotos = {};
+                document.getElementById("dirMasterInput").value = "";
+                document.getElementById("dirBandInput").value = "";
+                document.getElementById("dirPhoneInput").value = "";
+                document.getElementById("dirChatInput").value = "";
+                document.getElementById("dirThumbFile").value = "";
+                document.getElementById("dirThumbUrlInput").value = "";
+                document.getElementById("dirThumbErr").classList.add("hidden");
+                document.getElementById("dirPhotoErr").classList.add("hidden");
+            }
+
+            function loadDirFormForCode(code, rec) {
+                // 1순위 핵심: 도장이 바뀔 때마다 이전 도장 메모리를 100% 비운 뒤 해당 도장 코드 데이터만 로드
+                resetDirFormState();
+                var loadedMaster = "";
+                try {
+                    var raw = localStorage.getItem(CACHE_PREFIX_FORM + code);
+                    if (raw) {
+                        var saved = JSON.parse(raw);
+                        if (saved && typeof saved === "object") {
+                            if (saved.master) loadedMaster = String(saved.master).trim();
+                            if (saved.band) document.getElementById("dirBandInput").value = saved.band;
+                            if (saved.phone) document.getElementById("dirPhoneInput").value = saved.phone;
+                            if (saved.chat) document.getElementById("dirChatInput").value = saved.chat;
+                            if (saved.thumbUrl) {
+                                dirCustomThumb = { preview: saved.thumbUrl, shareUrl: saved.thumbUrl };
+                                document.getElementById("dirThumbUrlInput").value = saved.thumbUrl;
+                            }
+                            if (saved.photos && typeof saved.photos === "object") {
+                                for (var sk in saved.photos) {
+                                    if (saved.photos[sk]) {
+                                        dirCustomPhotos[sk] = { preview: saved.photos[sk], shareUrl: saved.photos[sk] };
+                                    }
+                                }
+                            }
+                        }
+                    }
+                } catch (e) {}
+
+                // 저장된 커스텀 성함이 없으면 무조건 해당 도장의 구글 시트 관장명으로 채움
+                document.getElementById("dirMasterInput").value = loadedMaster || (rec && rec.master ? rec.master : "");
+                syncThumbUi();
+                renderDirPhotoGrid();
+            }
+
+            function processDirLandscape(file, targetW, targetH, quality, onOk, onErr) {
+                if (!file || !file.type || file.type.indexOf("image/") !== 0) {
+                    onErr("⚠️ 이미지 파일(JPG, PNG 등)만 선택해 주세요.");
+                    return;
+                }
+                var rd = new FileReader();
+                rd.onload = function () {
+                    var im = new Image();
+                    im.onload = function () {
+                        if (im.naturalWidth <= im.naturalHeight) {
+                            onErr("⚠️ 가로 사진만 등록할 수 있습니다! (선택한 사진: " + im.naturalWidth + "×" + im.naturalHeight + "px)");
+                            return;
+                        }
+                        try {
+                            var c = document.createElement("canvas");
+                            c.width = targetW; c.height = targetH;
+                            var ct = c.getContext("2d");
+                            var sr = im.naturalWidth / im.naturalHeight, dr = targetW / targetH;
+                            var sx = 0, sy = 0, sw = im.naturalWidth, sh = im.naturalHeight;
+                            if (sr > dr) { sw = im.naturalHeight * dr; sx = (im.naturalWidth - sw) / 2; }
+                            else { sh = im.naturalWidth / dr; sy = (im.naturalHeight - sh) / 2; }
+                            ct.drawImage(im, sx, sy, sw, sh, 0, 0, targetW, targetH);
+                            var wg = ct.createRadialGradient(targetW * 0.5, targetH * 0.45, targetW * 0.1, targetW * 0.5, targetH * 0.5, targetW * 0.72);
+                            wg.addColorStop(0, "rgba(255,224,178,0.08)");
+                            wg.addColorStop(1, "rgba(38,22,12,0.26)");
+                            ct.fillStyle = wg; ct.fillRect(0, 0, targetW, targetH);
+                            onOk(c.toDataURL("image/jpeg", quality || 0.8));
+                        } catch (e) {
+                            onErr("⚠️ 사진 처리 중 오류가 발생했습니다.");
+                        }
+                    };
+                    im.onerror = function () { onErr("⚠️ 이미지를 읽을 수 없습니다."); };
+                    im.src = String(rd.result || "");
+                };
+                rd.readAsDataURL(file);
+            }
+
+            function uploadToImgBB(dataUrl, onDone) {
+                if (!A.imgbbKey) { onDone("", false, "NO_KEY"); return; }
+                pendingUploads++;
+                syncUploadLockUi();
+
+                var b64 = dataUrl.replace(/^data:image\/[a-zA-Z]+;base64,/, "");
+                var fd = new FormData();
+                fd.append("image", b64);
+
+                var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+                var timerId = ctrl ? setTimeout(function () { try { ctrl.abort(); } catch (e) {} }, 12000) : null;
+                var settled = false;
+
+                function finish(url, ok, reason) {
+                    if (settled) return;
+                    settled = true;
+                    if (timerId) clearTimeout(timerId);
+                    pendingUploads = Math.max(0, pendingUploads - 1);
+                    syncUploadLockUi();
+                    onDone(url, ok, reason);
+                }
+
+                fetch("https://api.imgbb.com/1/upload?key=" + encodeURIComponent(A.imgbbKey), {
+                    method: "POST",
+                    body: fd,
+                    signal: ctrl ? ctrl.signal : undefined
+                }).then(function (r) {
+                    if (!r.ok) throw new Error("HTTP_" + r.status);
+                    return r.json();
+                }).then(function (j) {
+                    if (j && j.success && j.data && j.data.url) finish(j.data.url, true, "OK");
+                    else finish("", false, "API_FAIL");
+                }).catch(function (err) {
+                    var isAbort = err && err.name === "AbortError";
+                    finish("", false, isAbort ? "TIMEOUT" : "NETWORK");
+                });
+            }
 
             function saveDirForm() {
+                if (!activeMember || !activeMember.code) return;
                 try {
-                    localStorage.setItem(CACHE_KEY_FORM, JSON.stringify({
-                        code: document.getElementById("codeInput").value.trim(),
-                        band: document.getElementById("dirBandInput").value.trim()
+                    var photoUrlMap = {};
+                    for (var i = 0; i < A.photoKeys.length; i++) {
+                        var k = A.photoKeys[i];
+                        if (dirCustomPhotos[k] && dirCustomPhotos[k].shareUrl) photoUrlMap[k] = dirCustomPhotos[k].shareUrl;
+                    }
+                    localStorage.setItem(CACHE_LAST_CODE, activeMember.code);
+                    localStorage.setItem(CACHE_PREFIX_FORM + activeMember.code, JSON.stringify({
+                        code: activeMember.code,
+                        master: document.getElementById("dirMasterInput").value.trim(),
+                        band: document.getElementById("dirBandInput").value.trim(),
+                        phone: document.getElementById("dirPhoneInput").value.trim(),
+                        chat: document.getElementById("dirChatInput").value.trim(),
+                        thumbUrl: dirCustomThumb.shareUrl || "",
+                        photos: photoUrlMap
                     }));
                 } catch (e) {}
             }
 
-            try {
-                var saved = JSON.parse(localStorage.getItem(CACHE_KEY_FORM) || "null");
-                if (saved) {
-                    if (saved.code) document.getElementById("codeInput").value = saved.code;
-                    if (saved.band) document.getElementById("dirBandInput").value = saved.band;
+            function syncThumbUi() {
+                var img = document.getElementById("dirThumbImg");
+                var ph = document.getElementById("dirThumbPlaceholder");
+                var clr = document.getElementById("dirClearThumbBtn");
+                var st = document.getElementById("dirThumbStatus");
+                var src = dirCustomThumb.preview || dirCustomThumb.shareUrl;
+                if (src) {
+                    img.src = src; img.classList.remove("hidden"); ph.classList.add("hidden"); clr.classList.remove("hidden");
+                    st.textContent = dirCustomThumb.shareUrl
+                        ? "✅ 링크 공유용 대표 썸네일 적용 완료"
+                        : "👀 미리보기 적용됨 (이미지 업로드 완료 대기 중)";
+                    st.style.color = dirCustomThumb.shareUrl ? "#6ee7b7" : "#fcd34d";
+                } else {
+                    img.classList.add("hidden"); ph.classList.remove("hidden"); clr.classList.add("hidden");
+                    st.textContent = "기본 썸네일 사용 중"; st.style.color = "#94a3b8";
                 }
+            }
+
+            function renderDirPhotoGrid() {
+                var grid = document.getElementById("dirPhotoGrid");
+                var cnt = 0;
+                for (var i = 0; i < DIR_SLOTS.length; i++) {
+                    var item = dirCustomPhotos[DIR_SLOTS[i].key];
+                    if (item && (item.preview || item.shareUrl)) cnt++;
+                }
+                var badge = document.getElementById("dirPhotoCountBadge");
+                badge.textContent = cnt > 0 ? ("✅ " + cnt + "/6장 등록됨") : "0/6장 (미등록 시 기본 배경)";
+                badge.style.color = cnt > 0 ? "#6ee7b7" : "#a8a29e";
+
+                grid.innerHTML = DIR_SLOTS.map(function (s) {
+                    var cur = dirCustomPhotos[s.key] || { preview: "", shareUrl: "" };
+                    var imgSrc = cur.preview || cur.shareUrl;
+                    return '<div class="dir-slot-card ' + (imgSrc ? 'filled' : '') + '">' +
+                        '<div style="display:flex;align-items:center;justify-content:space-between;gap:4px;">' +
+                            '<span style="font-size:10.5px;font-weight:800;color:' + (imgSrc ? '#f7deb3' : '#e2d5c5') + ';white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + s.title + '</span>' +
+                            (imgSrc ? '<button type="button" data-del-k="' + s.key + '" class="dir-del-p dir-mini-btn" style="background:rgba(159,18,57,0.7);color:#ffe4e6;">삭제</button>' : '') +
+                        '</div>' +
+                        '<label class="dir-slot-preview">' +
+                            (imgSrc
+                                ? '<img src="' + imgSrc + '" alt="' + s.title + '">'
+                                : '<div style="padding:4px;"><div style="font-size:14px;">🖼️</div><div style="font-size:9.5px;color:#b8aa9d;font-weight:700;">가로 사진 선택</div></div>') +
+                            '<input type="file" accept="image/*" data-file-k="' + s.key + '" class="dir-file-p hidden">' +
+                        '</label>' +
+                        '<input type="url" data-url-k="' + s.key + '" class="dir-url-p dir-url-inp" value="' + (cur.shareUrl || '').replace(/"/g, '&quot;') + '" placeholder="또는 사진 주소(https://...)">' +
+                    '</div>';
+                }).join("");
+
+                var fInps = grid.querySelectorAll(".dir-file-p");
+                for (var fi = 0; fi < fInps.length; fi++) {
+                    fInps[fi].addEventListener("change", function (e) {
+                        var k = this.getAttribute("data-file-k");
+                        var f = e.target.files && e.target.files[0];
+                        if (!f) return;
+                        var errEl = document.getElementById("dirPhotoErr");
+                        errEl.classList.add("hidden");
+                        processDirLandscape(f, 960, 540, 0.78, function (dataUrl) {
+                            var ownerCode = activeMember ? activeMember.code : "";
+                            dirCustomPhotos[k] = { preview: dataUrl, shareUrl: "" };
+                            renderDirPhotoGrid();
+                            if (A.imgbbKey) {
+                                toast("☁️ 가로 사진 업로드 중... (완료 전 발송 자동 잠금)");
+                                uploadToImgBB(dataUrl, function (url, ok, reason) {
+                                    // 업로드 도중 다른 도장으로 인증을 바꿨다면 이전 업로드 결과를 버려 섞임 방지!
+                                    if (!activeMember || activeMember.code !== ownerCode) return;
+                                    if (ok && url) {
+                                        if (!dirCustomPhotos[k]) return;
+                                        dirCustomPhotos[k].shareUrl = url;
+                                        saveDirForm(); renderDirPhotoGrid();
+                                        toast("✅ 가로 사진 업로드 완료! 링크에 자동 포함됩니다.");
+                                    } else {
+                                        var msg = reason === "TIMEOUT"
+                                            ? "⚠️ 사진 업로드 시간 초과(12초) — 네트워크 확인 후 다시 선택해 주세요."
+                                            : "⚠️ 사진 업로드 실패 — 다시 선택하거나 이미지 주소를 입력해 주세요.";
+                                        errEl.textContent = msg; errEl.classList.remove("hidden");
+                                        toast(msg);
+                                    }
+                                });
+                            } else {
+                                toast("✅ 가로 사진이 적용되었습니다! (미리보기 확인 가능)");
+                            }
+                        }, function (msg) {
+                            errEl.textContent = msg; errEl.classList.remove("hidden");
+                            e.target.value = ""; toast(msg);
+                        });
+                    });
+                }
+
+                var uInps = grid.querySelectorAll(".dir-url-p");
+                for (var ui = 0; ui < uInps.length; ui++) {
+                    uInps[ui].addEventListener("change", function () {
+                        var k = this.getAttribute("data-url-k");
+                        var u = A.sanitizeUrl(this.value);
+                        if (u) {
+                            dirCustomPhotos[k] = { preview: u, shareUrl: u };
+                        } else if (dirCustomPhotos[k]) {
+                            dirCustomPhotos[k].shareUrl = "";
+                            if (!dirCustomPhotos[k].preview || dirCustomPhotos[k].preview.indexOf("http") === 0) dirCustomPhotos[k].preview = "";
+                        }
+                        saveDirForm(); renderDirPhotoGrid();
+                    });
+                }
+
+                var dBtns = grid.querySelectorAll(".dir-del-p");
+                for (var di = 0; di < dBtns.length; di++) {
+                    dBtns[di].addEventListener("click", function () {
+                        var k = this.getAttribute("data-del-k");
+                        delete dirCustomPhotos[k];
+                        saveDirForm(); renderDirPhotoGrid();
+                        toast("사진이 삭제되어 기본 배경으로 재생됩니다.");
+                    });
+                }
+            }
+
+            document.getElementById("dirThumbFile").addEventListener("change", function (e) {
+                var f = e.target.files && e.target.files[0];
+                if (!f) return;
+                var errEl = document.getElementById("dirThumbErr");
+                errEl.classList.add("hidden");
+                processDirLandscape(f, 1200, 630, 0.84, function (dataUrl) {
+                    var ownerCode = activeMember ? activeMember.code : "";
+                    dirCustomThumb = { preview: dataUrl, shareUrl: "" };
+                    syncThumbUi();
+                    if (A.imgbbKey) {
+                        toast("☁️ 대표 썸네일 업로드 중... (완료 전 발송 자동 잠금)");
+                        uploadToImgBB(dataUrl, function (url, ok, reason) {
+                            if (!activeMember || activeMember.code !== ownerCode) return;
+                            if (ok && url) {
+                                dirCustomThumb.shareUrl = url;
+                                document.getElementById("dirThumbUrlInput").value = url;
+                                saveDirForm(); syncThumbUi();
+                                toast("✅ 대표 썸네일 업로드 완료! 링크에 자동 반영됩니다.");
+                            } else {
+                                var msg = reason === "TIMEOUT"
+                                    ? "⚠️ 썸네일 업로드 시간 초과(12초) — 다시 시도해 주세요."
+                                    : "⚠️ 썸네일 업로드 실패 — 다시 선택해 주세요.";
+                                errEl.textContent = msg; errEl.classList.remove("hidden");
+                                toast(msg);
+                            }
+                        });
+                    } else {
+                        toast("✅ 대표 썸네일이 적용되었습니다! (미리보기 확인 가능)");
+                    }
+                }, function (msg) {
+                    errEl.textContent = msg; errEl.classList.remove("hidden");
+                    e.target.value = ""; toast(msg);
+                });
+            });
+
+            document.getElementById("dirThumbUrlInput").addEventListener("change", function () {
+                var u = A.sanitizeUrl(this.value);
+                dirCustomThumb = u ? { preview: u, shareUrl: u } : { preview: "", shareUrl: "" };
+                saveDirForm(); syncThumbUi();
+            });
+
+            document.getElementById("dirClearThumbBtn").addEventListener("click", function () {
+                dirCustomThumb = { preview: "", shareUrl: "" };
+                document.getElementById("dirThumbFile").value = "";
+                document.getElementById("dirThumbUrlInput").value = "";
+                saveDirForm(); syncThumbUi();
+                toast("대표 썸네일이 기본값으로 초기화되었습니다.");
+            });
+
+            try {
+                var lastCode = localStorage.getItem(CACHE_LAST_CODE);
+                if (lastCode) document.getElementById("codeInput").value = lastCode;
             } catch (e) {}
+            syncThumbUi();
+            renderDirPhotoGrid();
 
             function setFeedback(ok, msg) {
                 var f = document.getElementById("authFeedback");
@@ -1276,8 +2279,23 @@
                 var p = new URLSearchParams();
                 p.set("c", activeMember.code);
                 p.set("d", activeMember.dojang);
+                var mName = document.getElementById("dirMasterInput").value.trim() || activeMember.master || "";
+                if (mName) p.set("m", mName);
                 var bUrl = A.sanitizeUrl(document.getElementById("dirBandInput").value);
                 if (bUrl) p.set("b", bUrl);
+                var phNum = document.getElementById("dirPhoneInput").value.replace(/[^0-9]/g, "").slice(0, 13);
+                if (phNum) p.set("ph", phNum);
+                var chUrl = A.sanitizeUrl(document.getElementById("dirChatInput").value);
+                if (chUrl) p.set("ch", chUrl);
+                if (A.allowDirThumb && dirCustomThumb.shareUrl) p.set("th", dirCustomThumb.shareUrl);
+                if (A.allowDirPhotos) {
+                    for (var i = 0; i < A.photoKeys.length; i++) {
+                        var k = A.photoKeys[i];
+                        if (dirCustomPhotos[k] && dirCustomPhotos[k].shareUrl) {
+                            p.set("p" + i, dirCustomPhotos[k].shareUrl);
+                        }
+                    }
+                }
                 p.set("sig", A.computeSig(activeMember.code, activeMember.dojang));
                 return base + "?" + p.toString();
             }
@@ -1300,16 +2318,33 @@
 
                 activeMember = rec;
                 document.getElementById("codeInput").value = rec.code;
+                // 1순위 핵심: 이전 도장의 사진·성함·밴드 주소를 완전히 비우고 현재 인증된 도장 데이터만 로드
+                loadDirFormForCode(rec.code, rec);
                 document.getElementById("authFeedback").classList.add("hidden");
                 document.getElementById("dirWelcomeText").textContent = rec.dojang + (rec.master ? " (" + rec.master + " 관장님)" : "") + " 인증 완료";
                 box.classList.remove("hidden");
                 saveDirForm();
-                toast("✅ " + rec.dojang + " 정회원 인증 완료!");
+                toast("✅ " + rec.dojang + " 정회원 인증 완료! (전용 저장소 격리됨)");
             }
 
             document.getElementById("authBtn").addEventListener("click", verifyDirector);
             document.getElementById("codeInput").addEventListener("keydown", function (e) { if (e.key === "Enter") verifyDirector(); });
+            document.getElementById("dirMasterInput").addEventListener("input", saveDirForm);
             document.getElementById("dirBandInput").addEventListener("input", saveDirForm);
+            document.getElementById("dirPhoneInput").addEventListener("input", saveDirForm);
+            document.getElementById("dirChatInput").addEventListener("input", saveDirForm);
+            document.getElementById("simQuickUnlockBtn").addEventListener("click", function () {
+                activeMember = { code: "BH-101", dojang: "별하가람합기월드", master: "정규화", status: "허용", expiry: "" };
+                document.getElementById("codeInput").value = "BH-101";
+                loadDirFormForCode("BH-101", activeMember);
+                if (!document.getElementById("dirPhoneInput").value) {
+                    document.getElementById("dirPhoneInput").value = "010-1234-5678";
+                }
+                document.getElementById("authFeedback").classList.add("hidden");
+                document.getElementById("dirWelcomeText").textContent = "별하가람합기월드 (정규화 관장님) 시뮬레이터 체험 인증 완료";
+                document.getElementById("dirUnlockedBox").classList.remove("hidden");
+                toast("🧪 관장님 성함·연락처·사진·썸네일 등록 폼이 열렸습니다!");
+            });
 
             function copySafe(txt) {
                 if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -1328,15 +2363,33 @@
             }
 
             document.getElementById("copyParentLinkBtn").addEventListener("click", function () {
+                if (pendingUploads > 0) { toast("⏳ 사진 업로드가 끝난 뒤 복사해 주세요."); return; }
                 if (activeMember) copySafe(buildShareText());
             });
 
             document.getElementById("shareKakaoNowBtn").addEventListener("click", function () {
                 if (!activeMember) return;
+                if (pendingUploads > 0) { toast("⏳ 사진 업로드가 끝난 뒤 발송해 주세요."); return; }
                 var url = buildParentUrl();
+                var customThumb = (A.allowDirThumb && dirCustomThumb.shareUrl) ? dirCustomThumb.shareUrl : A.defaultOgImage;
+                if (ensureKakaoInit()) {
+                    try {
+                        window.Kakao.Share.sendDefault({
+                            objectType: "feed",
+                            content: {
+                                title: "[" + activeMember.dojang + "] " + A.defaultOgTitle,
+                                description: A.defaultOgDesc,
+                                imageUrl: customThumb,
+                                link: { mobileWebUrl: url, webUrl: url }
+                            },
+                            buttons: [{ title: "✉️ 편지 봉투 열어보기", link: { mobileWebUrl: url, webUrl: url } }]
+                        });
+                        return;
+                    } catch (e) {}
+                }
                 var txt = "✉️ 어느 새벽, 우리 아이들을 생각하며 적은 영상편지가 도착했습니다.\n소리를 켜고 [" + activeMember.dojang + "]에서 띄운 편지 봉투를 열어보세요 👇";
                 if (navigator.share) {
-                    navigator.share({ title: "어느 새벽, 부모님께 도착한 영상편지", text: txt, url: url }).catch(function () { copySafe(buildShareText()); });
+                    navigator.share({ title: "[" + activeMember.dojang + "] " + A.defaultOgTitle, text: txt, url: url }).catch(function () { copySafe(buildShareText()); });
                 } else {
                     copySafe(buildShareText());
                 }
@@ -1346,7 +2399,26 @@
                 if (!activeMember) return;
                 A.code = activeMember.code;
                 A.dojang = activeMember.dojang;
+                A.master = document.getElementById("dirMasterInput").value.trim() || activeMember.master || "";
                 A.bandUrl = A.sanitizeUrl(document.getElementById("dirBandInput").value);
+                A.phone = document.getElementById("dirPhoneInput").value.replace(/[^0-9]/g, "").slice(0, 13);
+                A.chatUrl = A.sanitizeUrl(document.getElementById("dirChatInput").value);
+                A.thumbUrl = A.allowDirThumb ? (dirCustomThumb.preview || dirCustomThumb.shareUrl || "") : "";
+
+                var previewPhotos = {};
+                var anyP = false;
+                if (A.allowDirPhotos) {
+                    for (var i = 0; i < A.photoKeys.length; i++) {
+                        var k = A.photoKeys[i];
+                        var item = dirCustomPhotos[k];
+                        if (item && (item.preview || item.shareUrl)) {
+                            previewPhotos[k] = item.preview || item.shareUrl;
+                            anyP = true;
+                        }
+                    }
+                }
+                A.scenePhotos = previewPhotos;
+                A.hasAnyPhotos = anyP;
                 A.isPreviewFromDirector = true;
                 A.mode = "parent";
                 route();
@@ -1391,8 +2463,8 @@
     <script>
         (function () {
             "use strict";
-            if (window.__BH_SEAL_LOCK_V8__) return;
-            Object.defineProperty(window, "__BH_SEAL_LOCK_V8__", { value: true, writable: false, configurable: false });
+            if (window.__BH_SEAL_LOCK_V11__) return;
+            Object.defineProperty(window, "__BH_SEAL_LOCK_V11__", { value: true, writable: false, configurable: false });
             var H = 18, SVG = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 392 104\" width=\"100%\" height=\"100%\" preserveAspectRatio=\"xMidYMid meet\" role=\"img\" aria-label=\"BYEOLHA\"><rect x=\"6\" y=\"6\" width=\"380\" height=\"92\" rx=\"46\" ry=\"46\" fill=\"#FFFFFF\" stroke=\"#1B5574\" stroke-width=\"11\"/><circle cx=\"54\" cy=\"52\" r=\"15.5\" fill=\"#1B5574\"/><g fill=\"#1B5574\" fill-rule=\"evenodd\"><path d=\"M86 28 H110 C118.5 28 123 32.2 123 39.5 C123 44.8 120.2 48.5 115.5 50.2 C121.2 51.8 124.5 56 124.5 62.5 C124.5 71 119.2 76 110 76 H86 Z M101 38.5 V46 H106.5 C108.8 46 110.2 44.6 110.2 42.2 C110.2 39.8 108.8 38.5 106.5 38.5 Z M101 56.5 V65.5 H107.2 C109.8 65.5 111.3 64 111.3 61 C111.3 58 109.8 56.5 107.2 56.5 Z\"/><path d=\"M126 28 H142.2 L146.2 43.2 L150.2 28 H166.4 L153.8 56.5 V76 H138.6 V56.5 Z\"/><path d=\"M169 28 H201 V39.5 H184 V46.2 H198.5 V57.2 H184 V64.5 H201.5 V76 H169 Z\"/><path d=\"M224.5 27 C237.5 27 244.5 35 244.5 52 C244.5 69 237.5 77 224.5 77 C211.5 77 204.5 69 204.5 52 C204.5 35 211.5 27 224.5 27 Z M224.5 39 C221.2 39 219.8 42.2 219.8 52 C219.8 61.8 221.2 65 224.5 65 C227.8 65 229.2 61.8 229.2 52 C229.2 42.2 227.8 39 224.5 39 Z\"/><path d=\"M249 28 H264.5 V64 H279.5 V76 H249 Z\"/><path d=\"M283 28 H298.2 V45.8 H305.8 V28 H321 V76 H305.8 V57.8 H298.2 V76 H283 Z\"/><path d=\"M335.5 28 H353 L364 76 H348.8 L347.2 67.2 H341.2 L339.6 76 H324.5 Z M344.2 41.5 L342.1 56.5 H346.3 Z\"/></g></svg>", host = null;
             var css = "position:fixed !important;bottom:max(7px,env(safe-area-inset-bottom,6px)) !important;left:50% !important;transform:translateX(-50%) !important;z-index:2147483640 !important;display:block !important;visibility:visible !important;opacity:0.92 !important;pointer-events:none !important;user-select:none !important;height:" + H + "px !important;line-height:0 !important;filter:drop-shadow(0 2px 6px rgba(0,0,0,0.45)) !important;";
             function mount() {
