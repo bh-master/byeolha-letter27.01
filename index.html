@@ -65,33 +65,23 @@
                 return "";
             }
 
-            // V13/V14 호환 압축 복원 + V15 초단축 통합 패킹(i=id_file.id_file...) 지원
             function expandImgUrl(v) {
                 var s = String(v || "").trim();
                 if (!s) return "";
                 if (/^ib_[a-zA-Z0-9]+\//.test(s)) {
                     return "https://i.ibb.co/" + s.slice(3);
                 }
+                if (/^[a-zA-Z0-9]{5,14}\/[a-zA-Z0-9._-]+$/.test(s)) {
+                    return "https://i.ibb.co/" + s;
+                }
                 return sanitizeUrl(s);
-            }
-
-            function packIbToken(u) {
-                var s = sanitizeUrl(u);
-                if (!s) return "";
-                var m = /^https?:\/\/i\.ibb\.co\/([a-zA-Z0-9]+)\/([a-zA-Z0-9]+)\.jpg$/i.exec(s);
-                return m ? (m[1] + "_" + m[2]) : "";
-            }
-
-            function unpackIbToken(tok) {
-                var m = /^([a-zA-Z0-9]+)_([a-zA-Z0-9]+)$/.exec(String(tok || "").trim());
-                return m ? ("https://i.ibb.co/" + m[1] + "/" + m[2] + ".jpg") : "";
             }
 
             function compressImgUrl(u) {
                 var s = sanitizeUrl(u);
                 if (!s) return "";
-                var m = /^https?:\/\/i\.ibb\.co\/([a-zA-Z0-9]+\/.+)$/i.exec(s);
-                if (m) return "ib_" + m[1];
+                var m = /^https?:\/\/i\.ibb\.co\/([a-zA-Z0-9]+\/[a-zA-Z0-9._-]+)$/i.exec(s);
+                if (m) return m[1];
                 return s;
             }
 
@@ -112,24 +102,19 @@
             var urlPhotos = {};
             var hasUrlPhotos = false;
 
-            // 1) V15 통합 패킹 파라미터(i=thumb.p0.p1.p2.p3.p4.p5) 복원
             var packedImgs = safeDecode(gp("i"));
             if (packedImgs) {
-                var segs = packedImgs.split(".");
-                if (!rawThumb && segs[0]) {
-                    var tUrl = unpackIbToken(segs[0]);
-                    if (tUrl) rawThumb = tUrl;
-                }
-                for (var si = 0; si < PHOTO_KEYS.length; si++) {
-                    var u = unpackIbToken(segs[si + 1] || "");
-                    if (u) {
-                        urlPhotos[PHOTO_KEYS[si]] = u;
+                var parts = packedImgs.split(",");
+                if (parts[0] && !rawThumb) rawThumb = expandImgUrl(parts[0]);
+                for (var ki = 0; ki < PHOTO_KEYS.length; ki++) {
+                    var pv = expandImgUrl(parts[ki + 1] || "");
+                    if (pv) {
+                        urlPhotos[PHOTO_KEYS[ki]] = pv;
                         hasUrlPhotos = true;
                     }
                 }
             }
 
-            // 2) 기존 개별 파라미터(p0..p5) 100% 하위 호환
             for (var pi = 0; pi < PHOTO_KEYS.length; pi++) {
                 var pVal = expandImgUrl(safeDecode(gp("p" + pi)));
                 if (pVal) {
@@ -164,6 +149,9 @@
                 scenePhotos: urlPhotos,
                 allowDirPhotos: true,
                 allowDirThumb: true,
+                requireDirPassword: true,
+                centralFirebaseUrl: "https://byulha-gym-default-rtdb.firebaseio.com",
+                firebaseWebApiKey: "AIzaSyDYAsDG-4DEM3ZJDFLPQSXF4FMO3LW1WfM",
                 imgbbKey: "8dc3d51263eeaf6530f599462011d263",
                 kakaoJsKey: "132ab161ffaaa14a0fe96814e6ef8bce",
                 defaultOgTitle: "어느 새벽, 부모님께 도착한 편지 ✉️",
@@ -173,8 +161,7 @@
                 normalizeCode: normalizeCode,
                 computeSig: computeSig,
                 sanitizeUrl: sanitizeUrl,
-                compressImgUrl: compressImgUrl,
-                packIbToken: packIbToken
+                compressImgUrl: compressImgUrl
             };
         })();
     </script>
@@ -306,7 +293,6 @@
         .letterbox-bar.bot { bottom: 0; }
         .cinema-box.playing .letterbox-bar { opacity: 0.9; height: 14px; }
 
-        /* Broadcast Cold-Open Title Card */
         @keyframes hairlineExpand { 0% { width: 0; opacity: 0; } 100% { width: 72px; opacity: 0.85; } }
         @keyframes docTitleFade { 0% { opacity: 0; transform: translateY(10px); filter: blur(5px); } 100% { opacity: 1; transform: translateY(0); filter: blur(0); } }
         .doc-open-card {
@@ -415,7 +401,6 @@
             background: linear-gradient(180deg, rgba(20,12,8,0.12) 0%, transparent 35%, rgba(20,12,8,0.42) 100%);
         }
 
-        /* Chapter Documentary Divider */
         .chapter-bar {
             display: inline-flex; align-items: center; gap: 10px; flex-shrink: 0;
             font-size: 10.5px; font-weight: 700; letter-spacing: 0.2em;
@@ -427,7 +412,6 @@
             background: linear-gradient(90deg, transparent, rgba(245, 214, 166, 0.55), transparent);
         }
 
-        /* Calm, Breathable Line-by-Line Editorial Documentary Reveal */
         @keyframes mistLineReveal {
             0%   { opacity: 0; transform: translateY(9px); filter: blur(3.5px); }
             55%  { opacity: 0.88; filter: blur(0.4px); }
@@ -516,7 +500,7 @@
     <canvas id="dawnCanvas"></canvas>
     <button id="backToDirBtn" type="button" class="back-dir-btn hidden">⬅ 관장님 발송 화면으로</button>
 
-    <!-- LAYER 1: DIRECTOR PORTAL WITH MASTER NAME + LANDSCAPE PHOTOS + THUMBNAIL -->
+    <!-- LAYER 1: DIRECTOR PORTAL (V17 MASTER-APP PASSWORD SYNC) -->
     <main id="directorLayer" class="layer hidden">
         <div class="dir-wrap">
             <section class="dir-card">
@@ -531,19 +515,33 @@
                     어느 새벽, 부모님께 띄우는 영상편지
                 </h1>
                 <p style="margin:0 0 14px;font-size:12px;color:#d6cbc0;line-height:1.58;word-break:keep-all;">
-                    별하 회원 인증코드를 입력하시면 <strong>도장 상호·관장님 성함·사진·대표 썸네일</strong>을 담아 학부모님께 바로 전달할 수 있습니다.
+                    별하 회원 인증코드와 비밀번호를 입력하시면 <strong>도장 상호·관장님 성함·사진·대표 썸네일</strong>을 담아 학부모님께 바로 전달할 수 있습니다.
                 </p>
 
                 <label for="codeInput" style="display:block;font-size:12px;font-weight:800;color:#f3d29b;margin-bottom:6px;">
-                    1. 별하 인증코드 입력 (예: BH-101)
+                    1. 별하 인증코드 및 비밀번호 입력 (예: BH-101)
                 </label>
-                <div style="display:flex;gap:8px;">
-                    <input id="codeInput" type="text" class="inp-box" placeholder="예: BH-101" autocomplete="off">
-                    <button id="authBtn" type="button" class="btn-gold" style="width:auto;flex-shrink:0;padding:0 18px;">인증</button>
+                <div style="display:flex;flex-direction:column;gap:8px;">
+                    <div style="display:flex;gap:8px;">
+                        <input id="codeInput" type="text" class="inp-box" placeholder="도장 인증코드 (예: BH-101)" autocomplete="off">
+                        
+                    </div>
+                    <div id="pwInputWrap" class="" style="display:flex;gap:8px;align-items:center;">
+                        <div style="position:relative;flex:1;">
+                            <input id="pwInput" type="password" class="inp-box" style="padding-right:42px;"
+                                   placeholder="접속 비밀번호 (변경 전 초기값: master)" autocomplete="current-password">
+                            <button id="togglePwVisBtn" type="button" aria-label="비밀번호 표시 전환"
+                                    style="position:absolute;right:8px;top:50%;transform:translateY(-50%);border:0;background:transparent;color:#d6c7b4;font-size:15px;cursor:pointer;padding:4px 6px;">
+                                👁️
+                            </button>
+                        </div>
+                        <button id="authBtn" type="button" class="btn-gold" style="width:auto;flex-shrink:0;padding:12px 20px;">인증</button>
+                    </div>
+                    <div style="font-size:11px;color:#b8aa9d;line-height:1.45;">💡 관원관리 앱에서 비밀번호를 변경하셨다면 <strong>변경된 비밀번호</strong>를, 변경 전이라면 <strong>master</strong>를 입력해 주세요.</div>
                 </div>
                 <button id="simQuickUnlockBtn" type="button" class="hidden"
                         style="margin-top:8px;width:100%;padding:8px 10px;border-radius:10px;border:1px dashed rgba(232,188,128,0.55);background:rgba(232,188,128,0.12);color:#fce7c6;font-size:11.5px;font-weight:800;cursor:pointer;">
-                    🧪 [미리보기 전용] 별하가람합기월드(BH-101)로 1초 바로 체험하기
+                    🧪 [미리보기 전용] 별하가람합기월드(BH-101 / 초기 PW: master)로 1초 바로 체험하기
                 </button>
                 <div id="authFeedback" class="hidden" style="margin-top:10px;padding:10px 12px;border-radius:12px;font-size:12px;font-weight:800;line-height:1.5;"></div>
 
@@ -639,16 +637,6 @@
                             💡 직접 바꾼 썸네일 사진은 위 <strong>노란색 카톡 카드 버튼</strong>으로 보내야 말풍선 그림으로 뜹니다.
                         </div>
                         <div id="kakaoShareDiag" class="hidden" style="padding:10px 12px;border-radius:12px;background:rgba(245,158,11,0.14);border:1px solid rgba(251,191,36,0.48);font-size:11.5px;color:#fde68a;line-height:1.55;word-break:keep-all;"></div>
-
-                        <!-- V15 짧은 주소 결과 표시 박스 -->
-                        <div id="shortUrlResultBox" class="hidden" style="padding:10px 12px;border-radius:12px;background:rgba(16,185,129,0.12);border:1px solid rgba(52,211,153,0.45);display:flex;flex-direction:column;gap:6px;">
-                            <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
-                                <span style="font-size:11px;font-weight:800;color:#6ee7b7;">✂️ 짧은 전용 링크가 준비되었습니다</span>
-                                <button id="copyShortOnlyBtn" type="button" class="dir-mini-btn" style="background:#10b981;color:#052e16;padding:4px 9px;">다시 복사</button>
-                            </div>
-                            <div id="shortUrlText" style="font-family:monospace;font-size:12px;font-weight:800;color:#ecfdf5;word-break:break-all;user-select:all;-webkit-user-select:all;"></div>
-                        </div>
-
                         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
                             <button id="copyParentLinkBtn" type="button" class="btn-sub">✂️ 짧은 링크 + 문구 복사</button>
                             <button id="previewParentBtn" type="button" class="btn-sub" style="border-color:rgba(232,188,128,0.45);color:#fce7c6;">👀 학부모 화면 미리보기</button>
@@ -690,7 +678,7 @@
                 </span>
                 <h1 id="coverDojang" class="serif-kr" style="margin:0 0 8px;font-size:25px;font-weight:700;color:#fff0d6;word-break:keep-all;text-shadow:0 4px 18px rgba(0,0,0,0.65);"></h1>
                 <p class="serif-kr" style="margin:0;font-size:13.5px;line-height:1.72;color:rgba(253,245,232,0.88);word-break:keep-all;max-width:310px;">
-                    우리 아이들의 예전 사진을 바라보던 어느 새벽,<br>진심을 담아 띄운 편지가 지금 막 도착했습니다.
+                    아이들의 예전 사진첩을 펼쳐보던 어느 새벽,<br>진심을 담아 띄운 편지가 지금 막 도착했습니다.
                 </p>
 
                 <div id="arriveThumbBanner" class="arrive-thumb-banner hidden">
@@ -728,7 +716,7 @@
                     ✉️ 편지 봉투 열어보기
                 </button>
                 <p style="margin:10px 0 0;font-size:12px;color:rgba(247,222,179,0.88);font-weight:600;">
-                    🔊 소리를 켜고 감상해 주세요
+                    🔊 소리를 켜고 감상해 주세요 (아이폰은 무음 모드 해제)
                 </p>
             </section>
 
@@ -828,7 +816,7 @@
         </article>
     </div>
 
-    <!-- 2037 TIME CAPSULE MODAL (저장 + 관장님께 전송) -->
+    <!-- 2037 TIME CAPSULE MODAL -->
     <div id="capsuleModal" class="modal-bg hidden">
         <article class="paper-box" style="padding:20px 18px 24px;">
             <div style="display:flex;align-items:center;justify-content:space-between;padding-bottom:10px;margin-bottom:12px;border-bottom:1px solid rgba(154,107,47,0.25);">
@@ -881,7 +869,7 @@
         </article>
     </div>
 
-    <!-- REAL THANK-YOU REPLY MODAL (관장님께 진짜 감사 한 줄 답장) -->
+    <!-- REAL THANK-YOU REPLY MODAL -->
     <div id="replyModal" class="modal-bg hidden">
         <article class="paper-box" style="padding:20px 18px 24px;">
             <div style="display:flex;align-items:center;justify-content:space-between;padding-bottom:10px;margin-bottom:12px;border-bottom:1px solid rgba(154,107,47,0.25);">
@@ -938,7 +926,7 @@
             var A = window.__BH_APP__;
             var SHEET_ID = "14j0m3A2uq1oWAc9JYrzg5mlPLrxjh2lJXZk1USrGBFU";
             var SHEET_NAME = "시트1";
-            var CACHE_KEY_SHEET = "bh_dawn_sheet_cache_v11";
+            var CACHE_KEY_SHEET = "bh_dawn_sheet_cache_v17";
             var SHEET_CACHE_TTL_MS = 10 * 60 * 1000;
             var CACHE_PREFIX_FORM = "bh_dawn_form_v11_";
             var CACHE_LAST_CODE = "bh_dawn_last_code_v11";
@@ -962,7 +950,7 @@
                 toast._t = setTimeout(function () { el.classList.remove("on"); }, 2900);
             }
 
-            // 1. GOOGLE SHEETS LIVE SYNC + TTL CACHE + 5s TIMEOUT + CSV FALLBACK
+            // 1. GOOGLE SHEETS LIVE SYNC (A~E열: 인증코드, 도장명, 관장명, 사용상태, 만료일)
             var membersMap = {};
             var sheetReady = false;
             var sheetLoadTimer = null;
@@ -1076,7 +1064,7 @@
                     });
             }
 
-            window.__bhV11SheetCb = function (resp) {
+            window.__bhV17SheetCb = function (resp) {
                 try {
                     if (!resp || !resp.table || !resp.table.rows) { loadSheetCsvFallback(); return; }
                     var out = [];
@@ -1105,7 +1093,7 @@
                 sc.id = "bhSheetJsonp";
                 sc.async = true;
                 sc.src = "https://" + "docs.google.com/spreadsheets/d/" + SHEET_ID +
-                         "/gviz/tq?tqx=responseHandler:__bhV11SheetCb&sheet=" + encodeURIComponent(SHEET_NAME) + "&_=" + Date.now();
+                         "/gviz/tq?tqx=responseHandler:__bhV17SheetCb&sheet=" + encodeURIComponent(SHEET_NAME) + "&_=" + Date.now();
                 sc.onerror = loadSheetCsvFallback;
                 document.head.appendChild(sc);
 
@@ -1227,7 +1215,7 @@
                 "단 한 번뿐인 어린 시절",
                 "'나도 참 많이 사랑받았구나.'",
                 "'나의 작은 노력까지 기억해 주는 사람들이 있었구나.'",
-                "'우리 부모님과 선생님은 내가 이렇게 자라기를 바라셨구나.'",
+                "'우리 부모님은 내가 이렇게 자라기를 바라셨구나.'",
                 "얼마나 소중한 존재였는지를",
                 "편지이자 선물입니다.",
                 "진심을 다해 남기겠습니다.",
@@ -1284,20 +1272,20 @@
                 return { html: out.join(""), lineCount: step };
             }
 
-            // 3. UNIVERSAL 2027.01 LETTER (기혼·미혼 모든 관장님 공용 · 도장 아이들 예전 사진첩 버전)
+            // 3. ALL-DIRECTOR UNIVERSAL 2027.01 LETTER (기혼·미혼 공용 원문)
             var CUES = [
                 { lbl: "어느 새벽의 사진첩", mood: "mood-dawn1", art: "album", lvl: 0, txt: "유난히 잠이 오지 않아 뒤척이던 어느 새벽,\n문득 우리 {{DOJANG}} 아이들의 예전 모습이 담긴\n사진첩을 펼쳐보았습니다." },
-                { lbl: "어느 새벽의 사진첩", mood: "mood-dawn1", art: "album", lvl: 0, txt: "작고 앳되었던 얼굴….\n처음 흰 띠를 매고 어색하게 서 있던 모습….\n한없이 해맑았던 웃음….\n어느새 훌쩍 자라버린 아이들의 어린 시절을\n한 장 한 장 들여다보았습니다." },
-                { lbl: "미안함과 고마움", mood: "mood-dawn1", art: "album", lvl: 0, txt: "사진을 보며 한참을 웃기도 했고,\n어느 순간에는 가슴이 뭉클해지기도 했습니다." },
-                { lbl: "미안함과 고마움", mood: "mood-dawn1", art: "album", lvl: 1, climax: true, txt: "조금 더 많이 안아줄걸….\n조금 더 따뜻하게 칭찬해 줄걸….\n바쁜 수업 속에 지나쳐 버린 순간들에 대한 미안함과\n어느새 이렇게 자라준 아이들에 대한 고마움,\n그리고 이루 말할 수 없는 뿌듯함이 밀려왔습니다." },
-                { lbl: "사진첩을 덮으며", mood: "mood-dawn2", art: "sleep", lvl: 1, txt: "사진첩을 덮고 잠시 눈을 감아\n오늘 도장에서 만났던 아이들의 얼굴을 떠올려 보았습니다.\n\n한참을 그렇게 떠올리는데,\n가슴 깊은 곳에서 무언가 벅차오르는 감정을\n어떤 말로도 표현할 수가 없었습니다." },
-                { lbl: "사진첩을 덮으며", mood: "mood-dawn2", art: "sleep", lvl: 1, climax: true, txt: "매일 함께하기에 미처 깨닫지 못했던 것 같습니다.\n\n지금 내 곁에서 땀 흘리는 아이들의 오늘도\n언젠가는 사진 속에서만 만날 수 있는\n그리운 어린 시절이 된다는 것을…." },
-                { lbl: "우리 도장 아이들", mood: "mood-dawn2", art: "dojang", lvl: 1, txt: "매일 도장 문을 열고 들어오는 아이들.\n선생님을 부르며 달려오는 아이들.\n작은 칭찬에도 환하게 웃는 아이들.\n잘되지 않아 속상해하고, 울다가도 다시 도전하는 아이들." },
-                { lbl: "단 한 번뿐인 어린 시절", mood: "mood-dawn2", art: "dojang", lvl: 1, txt: "우리에게는 익숙한 일상이지만,\n아이들에게는 다시 돌아오지 않을\n단 한 번뿐인 어린 시절이라는 생각이 들었습니다.\n\n그래서 우리 {{DOJANG}} 아이들의 시간을\n기록해 보고 싶어졌습니다." },
+                { lbl: "어느 새벽의 사진첩", mood: "mood-dawn1", art: "album", lvl: 0, txt: "작고 앳되었던 얼굴….\n한없이 해맑았던 웃음….\n처음 흰 띠를 매고 어색하게 서 있던 모습….\n어느새 훌쩍 자라버린 아이들의 어린 시절을\n한 장 한 장 들여다보았습니다." },
+                { lbl: "미안함과 고마움", mood: "mood-dawn1", art: "album", lvl: 0, txt: "사진을 보며 한참을 웃기도 했고,\n어느 순간에는 눈시울이 뜨거워지기도 했습니다." },
+                { lbl: "미안함과 고마움", mood: "mood-dawn1", art: "album", lvl: 1, climax: true, txt: "조금 더 많이 안아줄걸….\n조금 더 따뜻하게 칭찬해 줄걸….\n바쁘다는 이유로 미처 다 담아두지 못한 순간들에 대한 미안함과\n어느새 이렇게 자라준 아이들에 대한 고마움,\n그리고 이루 말할 수 없는 뿌듯함이 밀려왔습니다." },
+                { lbl: "아이들의 얼굴을 떠올리며", mood: "mood-dawn2", art: "sleep", lvl: 1, txt: "사진첩을 덮고 잠시 눈을 감아\n오늘 도장에서 만났던 아이들의 얼굴을 떠올려 보았습니다.\n\n한참을 그렇게 떠올리는데,\n가슴 깊은 곳에서 무언가 벅차오르는 감정을\n어떤 말로도 표현할 수가 없었습니다." },
+                { lbl: "아이들의 얼굴을 떠올리며", mood: "mood-dawn2", art: "sleep", lvl: 1, climax: true, txt: "매일 함께하기에 미처 깨닫지 못했던 것 같습니다.\n\n지금 내 곁에 있는 아이들의 모습도\n언젠가는 사진 속에서만 만날 수 있는\n그리운 어린 시절이 된다는 것을…." },
+                { lbl: "우리 도장 아이들", mood: "mood-dawn2", art: "dojang", lvl: 1, txt: "그날 새벽, 우리 {{DOJANG}} 아이들이 더욱 선명하게 떠올랐습니다.\n\n매일 도장 문을 열고 들어오는 아이들.\n선생님을 부르며 달려오는 아이들.\n작은 칭찬에도 환하게 웃는 아이들.\n잘되지 않아 속상해하고, 울다가도 다시 도전하는 아이들." },
+                { lbl: "단 한 번뿐인 어린 시절", mood: "mood-dawn2", art: "dojang", lvl: 1, txt: "우리에게는 익숙한 일상이지만,\n아이들에게는 다시 돌아오지 않을\n단 한 번뿐인 어린 시절이라는 생각이 들었습니다.\n\n그래서 우리 아이들의 시간을 기록해 보고 싶어졌습니다." },
                 { lbl: "마음을 담는 기록", mood: "mood-morning", art: "journal", lvl: 2, txt: "단순히 얼마나 운동을 잘하게 되었는지,\n어떤 띠를 매고 어떤 기술을 배웠는지를\n기록하는 것이 아니라…." },
                 { lbl: "마음을 담는 기록", mood: "mood-morning", art: "journal", lvl: 2, txt: "아이가 어떤 일에 행복해했는지,\n어떤 순간에 용기를 내었는지,\n어떤 따뜻한 마음을 가지고 있었는지,\n얼마나 많은 사람의 사랑과 응원 속에서 성장했는지를\n기록하고 싶어졌습니다." },
                 { lbl: "먼 훗날의 아이에게", mood: "mood-morning", art: "future", lvl: 2, txt: "5년 후…. 10년 후….\n혹은 그보다 훨씬 더 많은 시간이 흐른 어느 날….\n\n우리 아이가 우연히 이 기록을 펼쳐보았으면 좋겠습니다.\n그리고 그 안에서 어린 시절의 자신을 만나며\n이런 마음을 느꼈으면 좋겠습니다." },
-                { lbl: "먼 훗날의 아이에게", mood: "mood-morning", art: "future", lvl: 2, climax: true, txt: "'나도 참 많이 사랑받았구나.'\n\n'나의 작은 노력까지 기억해 주는 사람들이 있었구나.'\n\n'우리 부모님과 선생님은 내가 이렇게 자라기를 바라셨구나.'" },
+                { lbl: "먼 훗날의 아이에게", mood: "mood-morning", art: "future", lvl: 2, climax: true, txt: "'나도 참 많이 사랑받았구나.'\n\n'나의 작은 노력까지 기억해 주는 사람들이 있었구나.'\n\n'우리 부모님은 내가 이렇게 자라기를 바라셨구나.'" },
                 { lbl: "소중한 존재를 기억하도록", mood: "mood-morning", art: "future", lvl: 2, txt: "살아가다 마음이 지치고,\n스스로가 작게 느껴지는 순간이 찾아오더라도\n자신이 얼마나 소중한 존재였는지를\n이 기록을 통해 다시 기억할 수 있었으면 좋겠습니다." },
                 { lbl: "개인성장밴드, 미래로 보내는 선물", mood: "mood-sunrise", art: "sunrise", lvl: 2, txt: "앞으로 만들어갈 개인성장밴드는\n부모님께 아이의 수련 과정을 전달하는 공간이기도 하지만,\n그보다 더 먼 훗날 이 글을 읽게 될\n우리 아이들에게 보내는 편지이자 선물입니다." },
                 { lbl: "진심을 담아 남기겠습니다", mood: "mood-sunrise", art: "sunrise", lvl: 2, txt: "부모님의 사랑과 지도자의 진심,\n그리고 아이의 소중한 어린 시절을\n한곳에 차곡차곡 담아보려 합니다.\n\n모든 순간을 기록할 수는 없겠지만,\n기록할 수 있는 순간만큼은 진심을 다해 남기겠습니다." },
@@ -1455,12 +1443,10 @@
                 if (A.mode !== "parent") return;
                 var playerVisible = !document.getElementById("playerStage").classList.contains("hidden");
                 if (!playerVisible) return;
-                if (document.hidden) {
-                    if (!isPaused) {
-                        isPaused = true;
-                        stopBgm();
-                        syncHud();
-                    }
+                if (document.hidden && !isPaused) {
+                    isPaused = true;
+                    stopBgm();
+                    syncHud();
                 }
             });
 
@@ -1723,7 +1709,7 @@
             });
             document.getElementById("blkGoDirBtn").addEventListener("click", function () { A.mode = "director"; route(); });
 
-            // 5-B. 2037 TIME CAPSULE CARD GENERATOR & REAL DIRECTOR REPLY ENGINE
+            // 5-B. 2037 TIME CAPSULE CARD & REAL REPLY ENGINE
             var lastCapsuleDataUrl = "";
             var lastCapsuleChild = "";
             var lastCapsuleMsg = "";
@@ -1970,24 +1956,24 @@
                 }
             });
 
-            // 6. DIRECTOR PORTAL LOGIC (도장별 100% 격리 + V15 2단계 초단축 링크 엔진)
+            // 6. DIRECTOR PORTAL LOGIC (도장별 100% 격리 + 평문마스터 비밀번호 통합 검증 + 초단축 링크)
             var activeMember = null;
-            var DIR_SLOTS = [{"key":"album","title":"1구간 · 예전 사진첩","desc":"처음 흰 띠를 매고 서 있던 아이들 사진"},{"key":"sleep","title":"2구간 · 훌쩍 자란 얼굴들","desc":"오늘 도장에서 만난 아이들을 떠올리는 구간"},{"key":"dojang","title":"3구간 · 우리 도장 아이들","desc":"도장 문을 열고 달려오는 아이들"},{"key":"journal","title":"4구간 · 마음을 담는 기록","desc":"행복·용기·따뜻한 마음을 기록"},{"key":"future","title":"5구간 · 5년·10년 후","desc":"먼 훗날 기록을 펼쳐보는 구간"},{"key":"sunrise","title":"6구간 · 개인성장밴드·서명","desc":"2027년 1월 마지막 서명 구간"}];
+            var DIR_SLOTS = [
+                { key: "album",   title: "1구간 · 예전 사진첩",     desc: "어린 시절 사진·미안함과 고마움" },
+                { key: "sleep",   title: "2구간 · 아이들 얼굴",     desc: "도장 아이들을 떠올리는 구간" },
+                { key: "dojang",  title: "3구간 · 우리 도장 일상",  desc: "도장 문을 열고 달려오는 아이들" },
+                { key: "journal", title: "4구간 · 마음을 담는 기록", desc: "행복·용기·따뜻한 마음을 기록" },
+                { key: "future",  title: "5구간 · 5년·10년 후",     desc: "먼 훗날 기록을 펼쳐보는 구간" },
+                { key: "sunrise", title: "6구간 · 성장밴드·서명",   desc: "2027년 1월 마지막 서명 구간" }
+            ];
             var dirCustomThumb = { preview: "", shareUrl: "" };
             var dirCustomPhotos = {};
             var pendingUploads = 0;
-            var shortUrlCache = {};
-            var lastReadyShareText = "";
 
             document.getElementById("dirThumbSection").classList.toggle("hidden", !A.allowDirThumb);
             document.getElementById("dirPhotosSection").classList.toggle("hidden", !A.allowDirPhotos);
             if (A.isSimMode) {
                 document.getElementById("simQuickUnlockBtn").classList.remove("hidden");
-            }
-
-            function hideShortUrlBox() {
-                var bx = document.getElementById("shortUrlResultBox");
-                if (bx) bx.classList.add("hidden");
             }
 
             function syncUploadLockUi() {
@@ -2017,7 +2003,6 @@
                 document.getElementById("dirThumbUrlInput").value = "";
                 document.getElementById("dirThumbErr").classList.add("hidden");
                 document.getElementById("dirPhotoErr").classList.add("hidden");
-                hideShortUrlBox();
             }
 
             function loadDirFormForCode(code, rec) {
@@ -2129,7 +2114,6 @@
 
             function saveDirForm() {
                 if (!activeMember || !activeMember.code) return;
-                hideShortUrlBox();
                 try {
                     var photoUrlMap = {};
                     for (var i = 0; i < A.photoKeys.length; i++) {
@@ -2326,7 +2310,7 @@
                 f.classList.remove("hidden");
             }
 
-            // V15 1차 자체 초압축 URL 생성기 (사진 7장을 단일 i= 파라미터로 패킹 + 시트 기본 관장명 생략)
+            // V15 1차 압축 URL 빌더 (단일 i= 패킹 + 시트 기본 관장명 생략)
             function buildParentUrl() {
                 if (!activeMember) return "";
                 var base = (window.location.protocol === "http:" || window.location.protocol === "https:") && window.location.pathname.indexOf("srcdoc") === -1
@@ -2335,13 +2319,10 @@
                 var p = new URLSearchParams();
                 p.set("c", activeMember.code);
                 p.set("d", activeMember.dojang);
-
-                // 구글 시트 관장명과 동일하면 m 파라미터 생략 (학부모 화면에서 시트와 자동 연동)
                 var mName = document.getElementById("dirMasterInput").value.trim();
                 if (mName && mName !== (activeMember.master || "").trim()) {
                     p.set("m", mName);
                 }
-
                 var bUrl = A.sanitizeUrl(document.getElementById("dirBandInput").value);
                 if (bUrl) p.set("b", bUrl);
                 var phNum = document.getElementById("dirPhoneInput").value.replace(/[^0-9]/g, "").slice(0, 13);
@@ -2349,120 +2330,325 @@
                 var chUrl = A.sanitizeUrl(document.getElementById("dirChatInput").value);
                 if (chUrl) p.set("ch", chUrl);
 
-                // ImgBB jpg 사진들을 단일 i= 슬롯(0:썸네일, 1..6:중간사진)으로 초압축 패킹
-                var packedSlots = ["", "", "", "", "", "", ""];
-                var hasPacked = false;
-
-                if (A.allowDirThumb && dirCustomThumb.shareUrl) {
-                    var tTok = A.packIbToken(dirCustomThumb.shareUrl);
-                    if (tTok) { packedSlots[0] = tTok; hasPacked = true; }
-                    else { p.set("th", A.compressImgUrl(dirCustomThumb.shareUrl)); }
-                }
-
+                var imgSlots = [
+                    (A.allowDirThumb && dirCustomThumb.shareUrl) ? A.compressImgUrl(dirCustomThumb.shareUrl) : ""
+                ];
                 if (A.allowDirPhotos) {
                     for (var i = 0; i < A.photoKeys.length; i++) {
                         var k = A.photoKeys[i];
-                        if (dirCustomPhotos[k] && dirCustomPhotos[k].shareUrl) {
-                            var pTok = A.packIbToken(dirCustomPhotos[k].shareUrl);
-                            if (pTok) { packedSlots[i + 1] = pTok; hasPacked = true; }
-                            else { p.set("p" + i, A.compressImgUrl(dirCustomPhotos[k].shareUrl)); }
-                        }
+                        imgSlots.push((dirCustomPhotos[k] && dirCustomPhotos[k].shareUrl) ? A.compressImgUrl(dirCustomPhotos[k].shareUrl) : "");
                     }
                 }
-
-                if (hasPacked) {
-                    var lastIdx = packedSlots.length - 1;
-                    while (lastIdx >= 0 && !packedSlots[lastIdx]) lastIdx--;
-                    if (lastIdx >= 0) {
-                        p.set("i", packedSlots.slice(0, lastIdx + 1).join("."));
-                    }
+                while (imgSlots.length > 0 && !imgSlots[imgSlots.length - 1]) {
+                    imgSlots.pop();
+                }
+                if (imgSlots.length > 0) {
+                    p.set("i", imgSlots.join(","));
                 }
 
                 p.set("sig", A.computeSig(activeMember.code, activeMember.dojang));
                 return base + "?" + p.toString();
             }
 
-            // V15 2차 자동 짧은 주소 엔진 (is.gd JSONP · CORS 우회 · 3초 타임아웃 · 실패 시 1차 압축 URL 자동 유지)
+            // V15 2차 자동 짧은 주소 변환 (is.gd JSONP, 실패 시 1차 압축 URL로 안전 폴백)
             function shortenUrlAuto(longUrl, onDone) {
-                if (!longUrl) { onDone("", false); return; }
-                if (shortUrlCache[longUrl]) { onDone(shortUrlCache[longUrl], true); return; }
-
-                var cbName = "__bhIsGdCb_" + Date.now() + "_" + Math.floor(Math.random() * 10000);
-                var settled = false;
-                var sc = document.createElement("script");
-
-                function cleanup() {
-                    clearTimeout(tid);
-                    try { delete window[cbName]; } catch (e) { window[cbName] = undefined; }
-                    if (sc && sc.parentNode) sc.parentNode.removeChild(sc);
-                }
-
-                var tid = setTimeout(function () {
-                    if (settled) return;
-                    settled = true;
-                    cleanup();
+                var cbName = "__bhShortCb_" + Date.now();
+                var finished = false;
+                var timer = setTimeout(function () {
+                    if (finished) return;
+                    finished = true;
+                    try { delete window[cbName]; } catch (e) {}
                     onDone(longUrl, false);
-                }, 3200);
+                }, 4000);
 
                 window[cbName] = function (resp) {
-                    if (settled) return;
-                    settled = true;
-                    cleanup();
-                    if (resp && resp.shorturl) {
-                        shortUrlCache[longUrl] = resp.shorturl;
+                    if (finished) return;
+                    finished = true;
+                    clearTimeout(timer);
+                    try { delete window[cbName]; } catch (e) {}
+                    if (resp && resp.shorturl && /^https?:\/\//i.test(resp.shorturl)) {
                         onDone(resp.shorturl, true);
                     } else {
                         onDone(longUrl, false);
                     }
                 };
 
+                var sc = document.createElement("script");
                 sc.async = true;
+                sc.src = "https://is.gd/create.php?format=json&callback=" + cbName + "&url=" + encodeURIComponent(longUrl);
                 sc.onerror = function () {
-                    if (settled) return;
-                    settled = true;
-                    cleanup();
+                    if (finished) return;
+                    finished = true;
+                    clearTimeout(timer);
+                    try { delete window[cbName]; } catch (e) {}
                     onDone(longUrl, false);
                 };
-                sc.src = "https://is.gd/create.php?format=json&callback=" + cbName + "&url=" + encodeURIComponent(longUrl);
                 document.head.appendChild(sc);
             }
 
-            function buildShareText(customUrl) {
-                var targetUrl = customUrl || buildParentUrl();
+            function buildShareTextWithUrl(targetUrl) {
                 return "✉️ 어느 새벽, 우리 아이들을 생각하며 적은 영상편지가 도착했습니다.\n\n소리를 켜고 [" + activeMember.dojang + "]에서 띄운 편지 봉투를 열어보세요 👇\n" + targetUrl;
             }
 
+            // =================================================================
+            // V17: 평문마스터 V113 100% 동일 SHA-256 해시 + 중앙 Firebase 비밀번호 실시간 조회
+            // =================================================================
+            function sha256Hex(rawStr) {
+                var utf8 = unescape(encodeURIComponent(String(rawStr == null ? "" : rawStr)));
+                var rightRotate = function (value, amount) { return (value >>> amount) | (value << (32 - amount)); };
+                var maxWord = Math.pow(2, 32);
+                var hash = [], k = [], isComp = {}, primeCnt = 0;
+                for (var cand = 2; primeCnt < 64; cand++) {
+                    if (!isComp[cand]) {
+                        for (var i = 0; i < 313; i += cand) isComp[i] = cand;
+                        if (primeCnt < 8) hash[primeCnt] = (Math.pow(cand, 0.5) * maxWord) | 0;
+                        k[primeCnt++] = (Math.pow(cand, 1 / 3) * maxWord) | 0;
+                    }
+                }
+                var padMsg = utf8 + "\x80";
+                while (padMsg.length % 64 !== 56) padMsg += "\x00";
+                var words = [], bitLen = utf8.length * 8;
+                for (var idx = 0; idx < padMsg.length; idx++) {
+                    words[idx >> 2] |= padMsg.charCodeAt(idx) << ((3 - idx) % 4) * 8;
+                }
+                words[words.length] = ((bitLen / maxWord) | 0);
+                words[words.length] = (bitLen | 0);
+                for (var j = 0; j < words.length;) {
+                    var w = words.slice(j, j += 16), oldH = hash.slice(0);
+                    for (var r = 0; r < 64; r++) {
+                        var w15 = w[r - 15], w2 = w[r - 2], a = hash[0], e = hash[4];
+                        var t1 = hash[7]
+                            + (rightRotate(e, 6) ^ rightRotate(e, 11) ^ rightRotate(e, 25))
+                            + ((e & hash[5]) ^ ((~e) & hash[6])) + k[r]
+                            + (w[r] = (r < 16) ? w[r] : (w[r - 16] + (rightRotate(w15, 7) ^ rightRotate(w15, 18) ^ (w15 >>> 3)) + w[r - 7] + (rightRotate(w2, 17) ^ rightRotate(w2, 19) ^ (w2 >>> 10))) | 0);
+                        var t2 = (rightRotate(a, 2) ^ rightRotate(a, 13) ^ rightRotate(a, 22)) + ((a & hash[1]) ^ (a & hash[2]) ^ (hash[1] & hash[2]));
+                        hash.unshift((t1 + t2) | 0);
+                        hash[4] = (hash[4] + t1) | 0;
+                        hash.pop();
+                    }
+                    for (var m = 0; m < 8; m++) hash[m] = (hash[m] + oldH[m]) | 0;
+                }
+                var out = "";
+                for (var hi = 0; hi < 8; hi++) {
+                    for (var bi = 3; bi >= 0; bi--) {
+                        var b = (hash[hi] >>> (bi * 8)) & 255;
+                        out += (b < 16 ? "0" : "") + b.toString(16);
+                    }
+                }
+                return out;
+            }
+
+            function hashGymPassword(code, rawPwd) {
+                var c = String(code || "").trim().toUpperCase();
+                var p = String(rawPwd == null ? "" : rawPwd).trim();
+                return sha256Hex("BYULHA_GYM_AUTH_V5::" + c + "::" + p);
+            }
+
+            var cachedFbIdToken = "";
+            var cachedFbTokenExp = 0;
+            function ensureFirebaseAnonToken() {
+                var fbKey = String(A.firebaseWebApiKey || "").trim();
+                if (!fbKey) return Promise.resolve("");
+                if (cachedFbIdToken && Date.now() < cachedFbTokenExp - 300000) return Promise.resolve(cachedFbIdToken);
+                var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+                var tm = ctrl ? setTimeout(function () { try { ctrl.abort(); } catch (e) {} }, 3500) : null;
+                return fetch("https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=" + encodeURIComponent(fbKey), {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ returnSecureToken: true }),
+                    signal: ctrl ? ctrl.signal : undefined
+                }).then(function (r) { return r && r.ok ? r.json() : null; }).then(function (d) {
+                    if (tm) clearTimeout(tm);
+                    if (d && d.idToken) {
+                        cachedFbIdToken = String(d.idToken);
+                        cachedFbTokenExp = Date.now() + Math.max(600, parseInt(d.expiresIn, 10) || 3600) * 1000;
+                        return cachedFbIdToken;
+                    }
+                    return "";
+                }).catch(function () {
+                    if (tm) clearTimeout(tm);
+                    return "";
+                });
+            }
+
+            function fetchJsonFast(url, ms) {
+                var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+                var tm = ctrl ? setTimeout(function () { try { ctrl.abort(); } catch (e) {} }, ms || 3500) : null;
+                return fetch(url, { cache: "no-store", signal: ctrl ? ctrl.signal : undefined })
+                    .then(function (r) { if (tm) clearTimeout(tm); return r && r.ok ? r.json() : null; })
+                    .catch(function () { if (tm) clearTimeout(tm); return null; });
+            }
+
+            function fetchGymAuthAndOverrideFromCloud(code) {
+                var base = String(A.centralFirebaseUrl || "").trim().replace(/\/+$/, "");
+                var safeCode = String(code || "").replace(/[.#$\[\]\/]/g, "_").trim().toUpperCase();
+                if (!base || !safeCode) return Promise.resolve({ auth: null, ovr: null, ok: false });
+                return ensureFirebaseAnonToken().then(function (tok) {
+                    var q = tok ? ("?auth=" + encodeURIComponent(tok)) : "";
+                    var authUrl = base + "/byulha_gyms/" + encodeURIComponent(safeCode) + "/auth.json" + q;
+                    var profUrl = base + "/byulha_gyms/" + encodeURIComponent(safeCode) + "/profile.json" + q;
+                    var ovrUrl  = base + "/byulha_hq/overrides/" + encodeURIComponent(safeCode) + ".json" + q;
+                    return Promise.all([
+                        fetchJsonFast(authUrl, 3600),
+                        fetchJsonFast(ovrUrl, 3600)
+                    ]).then(function (resArr) {
+                        var authNode = resArr[0];
+                        var ovrNode = resArr[1];
+                        if (authNode && typeof authNode === "object" && authNode.passwordHash) {
+                            return { auth: authNode, ovr: ovrNode, ok: true };
+                        }
+                        return fetchJsonFast(profUrl, 2800).then(function (pfNode) {
+                            if (pfNode && typeof pfNode === "object" && pfNode.password && String(pfNode.password).trim()) {
+                                var legPwd = String(pfNode.password).trim();
+                                return {
+                                    auth: { passwordHash: hashGymPassword(safeCode, legPwd), isCustomPassword: legPwd !== "master" },
+                                    ovr: ovrNode,
+                                    ok: true
+                                };
+                            }
+                            return { auth: null, ovr: ovrNode, ok: true };
+                        });
+                    });
+                }).catch(function () {
+                    return { auth: null, ovr: null, ok: false };
+                });
+            }
+
+            var authBusy = false;
+            var authFailCnt = 0;
+            var authLockUntil = 0;
+
             function verifyDirector() {
+                if (authBusy) return;
+                if (Date.now() < authLockUntil) {
+                    var remSec = Math.ceil((authLockUntil - Date.now()) / 1000);
+                    setFeedback(false, "🔒 비밀번호 5회 오입력으로 일시 잠금되었습니다. (" + remSec + "초 후 재시도)");
+                    return;
+                }
                 var code = A.normalizeCode(document.getElementById("codeInput").value);
+                var pwEl = document.getElementById("pwInput");
+                var enteredPw = pwEl ? String(pwEl.value || "").trim() : "";
                 var box = document.getElementById("dirUnlockedBox");
                 if (!code) { box.classList.add("hidden"); setFeedback(false, "❗ 인증코드를 입력해 주세요 (예: BH-101)."); return; }
+                if (A.requireDirPassword && !enteredPw) {
+                    box.classList.add("hidden");
+                    setFeedback(false, "🔐 접속 비밀번호를 입력해 주세요. (변경 전 초기값: master)");
+                    if (pwEl) pwEl.focus();
+                    return;
+                }
                 if (!sheetReady) { setFeedback(false, "⏳ 회원 명부를 불러오는 중입니다. 1초 후 다시 눌러주세요."); loadSheet(); return; }
 
                 var rec = membersMap[code];
-                if (!rec || !rec.dojang) { box.classList.add("hidden"); setFeedback(false, "❌ 등록되지 않았거나 도장명이 배정되지 않은 코드입니다."); return; }
-                if (rec.status === "중지") { box.classList.add("hidden"); setFeedback(false, "⛔ 사용 중지된 코드입니다. 별하 본부로 문의해 주세요."); return; }
+                if (!rec || !rec.dojang) { box.classList.add("hidden"); setFeedback(false, "❌ 별하 회원도장 권한관리 명단에 등록되지 않았거나 도장명이 배정되지 않은 코드입니다."); return; }
+                if (rec.status === "중지") { box.classList.add("hidden"); setFeedback(false, "⛔ 구글시트 권한관리에서 [중지] 상태인 코드입니다. 별하 본부로 문의해 주세요."); return; }
                 if (isExpired(rec.expiry)) { box.classList.add("hidden"); setFeedback(false, "⛔ 이용 기간이 만료된 코드입니다."); return; }
                 if (rec.status !== "허용") { box.classList.add("hidden"); setFeedback(false, "⛔ 사용 허용 상태가 아닙니다."); return; }
 
-                activeMember = rec;
-                document.getElementById("codeInput").value = rec.code;
-                loadDirFormForCode(rec.code, rec);
-                document.getElementById("authFeedback").classList.add("hidden");
-                document.getElementById("dirWelcomeText").textContent = rec.dojang + (rec.master ? " (" + rec.master + " 관장님)" : "") + " 인증 완료";
-                box.classList.remove("hidden");
-                saveDirForm();
-                toast("✅ " + rec.dojang + " 정회원 인증 완료! (전용 저장소 격리됨)");
+                var finishUnlock = function (effectiveRec) {
+                    authFailCnt = 0;
+                    activeMember = effectiveRec;
+                    document.getElementById("codeInput").value = effectiveRec.code;
+                    loadDirFormForCode(effectiveRec.code, effectiveRec);
+                    document.getElementById("authFeedback").classList.add("hidden");
+                    document.getElementById("dirWelcomeText").textContent = effectiveRec.dojang + (effectiveRec.master ? " (" + effectiveRec.master + " 관장님)" : "") + " 인증 완료";
+                    box.classList.remove("hidden");
+                    saveDirForm();
+                    toast("✅ " + effectiveRec.dojang + " 정회원 인증 완료! (전용 저장소 격리됨)");
+                };
+
+                if (!A.requireDirPassword) {
+                    finishUnlock(rec);
+                    return;
+                }
+
+                authBusy = true;
+                var aBtn = document.getElementById("authBtn");
+                if (aBtn) { aBtn.disabled = true; aBtn.textContent = "확인중..."; }
+                setFeedback(true, "⏳ 별하 중앙 서버에서 도장 비밀번호 및 권한을 확인 중입니다...");
+
+                fetchGymAuthAndOverrideFromCloud(rec.code).then(function (cloudRes) {
+                    authBusy = false;
+                    if (aBtn) { aBtn.disabled = false; aBtn.textContent = "인증"; }
+
+                    var ovr = cloudRes && cloudRes.ovr && typeof cloudRes.ovr === "object" ? cloudRes.ovr : null;
+                    if (ovr && ovr.manualBlocked) {
+                        box.classList.add("hidden");
+                        setFeedback(false, "⛔ 본사 최고관리자에 의해 긴급 차단된 도장입니다. 별하 본부로 문의해 주세요.");
+                        return;
+                    }
+                    var mergedRec = {
+                        code: rec.code,
+                        dojang: (ovr && ovr.gymName) ? String(ovr.gymName).trim() : rec.dojang,
+                        master: (ovr && ovr.directorName) ? String(ovr.directorName).trim() : rec.master,
+                        status: rec.status,
+                        expiry: rec.expiry
+                    };
+
+                    var masterHash = hashGymPassword(mergedRec.code, "master");
+                    var effectiveHash = (cloudRes && cloudRes.auth && cloudRes.auth.passwordHash && String(cloudRes.auth.passwordHash).length === 64)
+                        ? String(cloudRes.auth.passwordHash)
+                        : masterHash;
+                    var isCustomPwd = (effectiveHash !== masterHash);
+                    var enteredHash = hashGymPassword(mergedRec.code, enteredPw);
+
+                    if (enteredHash !== effectiveHash) {
+                        authFailCnt++;
+                        if (authFailCnt >= 5) {
+                            authLockUntil = Date.now() + 30000;
+                            authFailCnt = 0;
+                        }
+                        box.classList.add("hidden");
+                        setFeedback(false, isCustomPwd
+                            ? "❌ 비밀번호가 일치하지 않습니다. 별하 관원관리 앱에서 변경하신 도장 고유 비밀번호를 입력해 주세요. (초기값 master 사용 불가)"
+                            : "❌ 비밀번호가 일치하지 않습니다. 비밀번호를 아직 변경하지 않으셨다면 초기값 'master'를 입력해 주세요.");
+                        if (pwEl) { pwEl.focus(); pwEl.select(); }
+                        return;
+                    }
+
+                    finishUnlock(mergedRec);
+                }).catch(function () {
+                    authBusy = false;
+                    if (aBtn) { aBtn.disabled = false; aBtn.textContent = "인증"; }
+                    box.classList.add("hidden");
+                    setFeedback(false, "⚠️ 서버 연결이 지연되고 있습니다. 잠시 후 다시 인증 버튼을 눌러주세요.");
+                });
             }
 
             document.getElementById("authBtn").addEventListener("click", verifyDirector);
-            document.getElementById("codeInput").addEventListener("keydown", function (e) { if (e.key === "Enter") verifyDirector(); });
+            document.getElementById("codeInput").addEventListener("keydown", function (e) {
+                if (e.key === "Enter") {
+                    var pwEl = document.getElementById("pwInput");
+                    if (A.requireDirPassword && pwEl && !pwEl.value.trim()) {
+                        pwEl.focus();
+                    } else {
+                        verifyDirector();
+                    }
+                }
+            });
+            var pwFieldEl = document.getElementById("pwInput");
+            if (pwFieldEl) {
+                pwFieldEl.addEventListener("keydown", function (e) {
+                    if (e.key === "Enter") verifyDirector();
+                });
+            }
+            var togglePwBtn = document.getElementById("togglePwVisBtn");
+            if (togglePwBtn && pwFieldEl) {
+                togglePwBtn.addEventListener("click", function () {
+                    var isHidden = pwFieldEl.type === "password";
+                    pwFieldEl.type = isHidden ? "text" : "password";
+                    this.textContent = isHidden ? "🙈" : "👁️";
+                });
+            }
+
             document.getElementById("dirMasterInput").addEventListener("input", saveDirForm);
             document.getElementById("dirBandInput").addEventListener("input", saveDirForm);
             document.getElementById("dirPhoneInput").addEventListener("input", saveDirForm);
             document.getElementById("dirChatInput").addEventListener("input", saveDirForm);
+
             document.getElementById("simQuickUnlockBtn").addEventListener("click", function () {
                 activeMember = { code: "BH-101", dojang: "별하가람합기월드", master: "정규화", status: "허용", expiry: "" };
                 document.getElementById("codeInput").value = "BH-101";
+                if (pwFieldEl) pwFieldEl.value = "master";
                 loadDirFormForCode("BH-101", activeMember);
                 if (!document.getElementById("dirPhoneInput").value) {
                     document.getElementById("dirPhoneInput").value = "010-1234-5678";
@@ -2473,58 +2659,38 @@
                 toast("🧪 관장님 성함·연락처·사진·썸네일 등록 폼이 열렸습니다!");
             });
 
-            function copySafe(txt, customOkMsg) {
-                var okMsg = customOkMsg || "📋 카톡 안내문과 전용 링크가 복사되었습니다!";
+            function copySafe(txt, customToast) {
+                var doneMsg = customToast || "📋 카톡 안내문과 전용 링크가 복사되었습니다!";
                 if (navigator.clipboard && navigator.clipboard.writeText) {
                     navigator.clipboard.writeText(txt).then(function () {
-                        toast(okMsg);
-                    }).catch(function () { legacyCopy(txt, okMsg); });
-                } else { legacyCopy(txt, okMsg); }
+                        toast(doneMsg);
+                    }).catch(function () { legacyCopy(txt, doneMsg); });
+                } else { legacyCopy(txt, doneMsg); }
             }
-            function legacyCopy(txt, okMsg) {
+            function legacyCopy(txt, doneMsg) {
                 var ta = document.createElement("textarea");
                 ta.value = txt; ta.style.position = "fixed"; ta.style.top = "-9999px";
                 document.body.appendChild(ta); ta.focus(); ta.select();
                 try { document.execCommand("copy"); } catch (e) {}
                 document.body.removeChild(ta);
-                toast(okMsg || "📋 카톡 안내문과 전용 링크가 복사되었습니다!");
+                toast(doneMsg || "📋 카톡 안내문과 전용 링크가 복사되었습니다!");
             }
-
-            document.getElementById("copyShortOnlyBtn").addEventListener("click", function () {
-                if (lastReadyShareText) {
-                    copySafe(lastReadyShareText, "✂️ 짧은 링크와 안내문이 복사되었습니다!");
-                }
-            });
 
             document.getElementById("copyParentLinkBtn").addEventListener("click", function () {
                 if (pendingUploads > 0) { toast("⏳ 사진 업로드가 끝난 뒤 복사해 주세요."); return; }
                 if (!activeMember) return;
-                var copyBtn = document.getElementById("copyParentLinkBtn");
+                var btn = this;
                 var longUrl = buildParentUrl();
-
-                if (shortUrlCache[longUrl]) {
-                    var cachedShort = shortUrlCache[longUrl];
-                    lastReadyShareText = buildShareText(cachedShort);
-                    document.getElementById("shortUrlText").textContent = cachedShort;
-                    document.getElementById("shortUrlResultBox").classList.remove("hidden");
-                    copySafe(lastReadyShareText, "✂️ 짧은 링크(" + cachedShort + ") + 안내문이 복사되었습니다!");
-                    return;
-                }
-
-                copyBtn.disabled = true;
-                copyBtn.textContent = "✂️ 짧은 주소 만드는 중...";
-
+                btn.disabled = true;
+                btn.textContent = "✂️ 짧은 주소 만드는 중...";
                 shortenUrlAuto(longUrl, function (finalUrl, wasShortened) {
-                    copyBtn.disabled = false;
-                    copyBtn.textContent = "✂️ 짧은 링크 + 문구 복사";
-                    lastReadyShareText = buildShareText(finalUrl);
-                    document.getElementById("shortUrlText").textContent = finalUrl;
-                    document.getElementById("shortUrlResultBox").classList.remove("hidden");
+                    btn.disabled = false;
+                    btn.textContent = "✂️ 짧은 링크 + 문구 복사";
                     copySafe(
-                        lastReadyShareText,
+                        buildShareTextWithUrl(finalUrl),
                         wasShortened
-                            ? "✂️ 초단축 링크(" + finalUrl + ") + 안내문이 복사되었습니다!"
-                            : "📋 압축된 전용 링크 + 안내문이 복사되었습니다!"
+                            ? "✂️ 짧은 링크(" + finalUrl + ") + 안내문이 복사되었습니다!"
+                            : "📋 압축 링크 + 안내문이 복사되었습니다!"
                     );
                 });
             });
@@ -2540,9 +2706,9 @@
                 var diagReason = "";
 
                 if (!A.kakaoJsKey) {
-                    diagReason = "⚠️ 본부 패치기에 카카오 JavaScript 키가 비어 있어 짧은 링크 복사로 전환합니다.";
+                    diagReason = "⚠️ 본부 패치기에 카카오 JavaScript 키가 비어 있어 일반 공유/복사로 전환했습니다.";
                 } else if (!window.Kakao) {
-                    diagReason = "⚠️ 카카오 공유 모듈이 아직 로딩되지 않아 짧은 링크 복사로 전환합니다. (잠시 후 다시 눌러보세요)";
+                    diagReason = "⚠️ 카카오 공유 모듈이 아직 로딩되지 않았거나 네트워크에서 차단되어 일반 공유/복사로 전환했습니다. (잠시 후 다시 눌러보세요)";
                 } else if (ensureKakaoInit()) {
                     try {
                         window.Kakao.Share.sendDefault({
@@ -2560,7 +2726,7 @@
                         diagReason = "⚠️ 카카오 카드 전송이 차단되었습니다. (카카오 개발자센터 → 플랫폼 키 → Default JS Key 수정 → JavaScript SDK 도메인에 https://bh-master.github.io 등록 확인 필요) 우선 짧은 링크로 공유합니다.";
                     }
                 } else {
-                    diagReason = "⚠️ 카카오 키 초기화에 실패하여 짧은 링크로 공유합니다.";
+                    diagReason = "⚠️ 카카오 키 초기화에 실패하여 일반 공유/복사로 전환했습니다.";
                 }
 
                 if (diagReason && diagEl) {
@@ -2571,9 +2737,9 @@
                 shortenUrlAuto(url, function (finalUrl) {
                     var txt = "✉️ 어느 새벽, 우리 아이들을 생각하며 적은 영상편지가 도착했습니다.\n소리를 켜고 [" + activeMember.dojang + "]에서 띄운 편지 봉투를 열어보세요 👇";
                     if (navigator.share) {
-                        navigator.share({ title: "[" + activeMember.dojang + "] " + A.defaultOgTitle, text: txt, url: finalUrl }).catch(function () { copySafe(buildShareText(finalUrl)); });
+                        navigator.share({ title: "[" + activeMember.dojang + "] " + A.defaultOgTitle, text: txt, url: finalUrl }).catch(function () { copySafe(buildShareTextWithUrl(finalUrl)); });
                     } else {
-                        copySafe(buildShareText(finalUrl));
+                        copySafe(buildShareTextWithUrl(finalUrl));
                     }
                 });
             });
@@ -2646,8 +2812,8 @@
     <script>
         (function () {
             "use strict";
-            if (window.__BH_SEAL_LOCK_V11__) return;
-            Object.defineProperty(window, "__BH_SEAL_LOCK_V11__", { value: true, writable: false, configurable: false });
+            if (window.__BH_SEAL_LOCK_V17__) return;
+            Object.defineProperty(window, "__BH_SEAL_LOCK_V17__", { value: true, writable: false, configurable: false });
             var H = 18, SVG = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 392 104\" width=\"100%\" height=\"100%\" preserveAspectRatio=\"xMidYMid meet\" role=\"img\" aria-label=\"BYEOLHA\"><rect x=\"6\" y=\"6\" width=\"380\" height=\"92\" rx=\"46\" ry=\"46\" fill=\"#FFFFFF\" stroke=\"#1B5574\" stroke-width=\"11\"/><circle cx=\"54\" cy=\"52\" r=\"15.5\" fill=\"#1B5574\"/><g fill=\"#1B5574\" fill-rule=\"evenodd\"><path d=\"M86 28 H110 C118.5 28 123 32.2 123 39.5 C123 44.8 120.2 48.5 115.5 50.2 C121.2 51.8 124.5 56 124.5 62.5 C124.5 71 119.2 76 110 76 H86 Z M101 38.5 V46 H106.5 C108.8 46 110.2 44.6 110.2 42.2 C110.2 39.8 108.8 38.5 106.5 38.5 Z M101 56.5 V65.5 H107.2 C109.8 65.5 111.3 64 111.3 61 C111.3 58 109.8 56.5 107.2 56.5 Z\"/><path d=\"M126 28 H142.2 L146.2 43.2 L150.2 28 H166.4 L153.8 56.5 V76 H138.6 V56.5 Z\"/><path d=\"M169 28 H201 V39.5 H184 V46.2 H198.5 V57.2 H184 V64.5 H201.5 V76 H169 Z\"/><path d=\"M224.5 27 C237.5 27 244.5 35 244.5 52 C244.5 69 237.5 77 224.5 77 C211.5 77 204.5 69 204.5 52 C204.5 35 211.5 27 224.5 27 Z M224.5 39 C221.2 39 219.8 42.2 219.8 52 C219.8 61.8 221.2 65 224.5 65 C227.8 65 229.2 61.8 229.2 52 C229.2 42.2 227.8 39 224.5 39 Z\"/><path d=\"M249 28 H264.5 V64 H279.5 V76 H249 Z\"/><path d=\"M283 28 H298.2 V45.8 H305.8 V28 H321 V76 H305.8 V57.8 H298.2 V76 H283 Z\"/><path d=\"M335.5 28 H353 L364 76 H348.8 L347.2 67.2 H341.2 L339.6 76 H324.5 Z M344.2 41.5 L342.1 56.5 H346.3 Z\"/></g></svg>", host = null;
             var css = "position:fixed !important;bottom:max(7px,env(safe-area-inset-bottom,6px)) !important;left:50% !important;transform:translateX(-50%) !important;z-index:2147483640 !important;display:block !important;visibility:visible !important;opacity:0.92 !important;pointer-events:none !important;user-select:none !important;height:" + H + "px !important;line-height:0 !important;filter:drop-shadow(0 2px 6px rgba(0,0,0,0.45)) !important;";
             function mount() {
