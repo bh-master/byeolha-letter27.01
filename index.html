@@ -1004,6 +1004,7 @@
                             <img id="scenePhotoImgB" alt="따뜻한 도장 추억 사진 B">
                             <div class="photo-warm-film-grade"></div>
                         </div>
+                    </div>
 
                     <div id="chapterLbl" class="chapter-bar serif-kr">불 꺼진 도장, 남은 온기</div>
 
@@ -1622,8 +1623,27 @@
 
             var WARM_KEYWORDS = [];
 
+            function hasBatchim(word) {
+                var s = String(word || "").trim();
+                if (!s) return false;
+                var code = s.charCodeAt(s.length - 1);
+                if (code < 0xAC00 || code > 0xD7A3) return false;
+                return ((code - 0xAC00) % 28) !== 0;
+            }
+
             function resolveCueText(rawText) {
-                return String(rawText || "").replace(/\{\{DOJANG\}\}/g, A.dojang || "도장");
+                var dj = A.dojang || "우리 도장";
+                var particle = hasBatchim(dj) ? "이" : "가";
+                return String(rawText || "")
+                    .replace(/\{\{DOJANG\}\}가/g, dj + particle)
+                    .replace(/\{\{DOJANG\}\}/g, dj);
+            }
+
+            function formatDojangDream(rawDojang) {
+                var d = String(rawDojang || "").trim();
+                if (!d) return "";
+                if (/(드림|올림)$/.test(d)) return d;
+                return d + " 드림";
             }
 
             function formatMasterSign(rawMaster) {
@@ -1635,16 +1655,17 @@
             }
 
             function updateSignatureTexts() {
+                var djDream = formatDojangDream(A.dojang);
                 var mSign = formatMasterSign(A.master);
                 var djEl = document.getElementById("subSignDojang");
                 var msEl = document.getElementById("subSignMaster");
-                if (djEl) djEl.textContent = A.dojang;
+                if (djEl) djEl.textContent = djDream;
                 if (msEl) {
                     msEl.textContent = mSign;
                     msEl.classList.toggle("hidden", !mSign);
                 }
                 var openDj = document.getElementById("docOpenDojang");
-                if (openDj) openDj.textContent = mSign ? (A.dojang + " · " + mSign) : (A.dojang + " 드림");
+                if (openDj) openDj.textContent = mSign ? (A.dojang + " · " + mSign) : djDream;
             }
 
             function buildMistRevealHtml(rawText) {
@@ -2234,6 +2255,7 @@
             }
 
             function jumpToCueIndex(targetIdx) {
+                if (!CUES.length || !CUE_RANGES.length) return;
                 targetIdx = Math.max(0, Math.min(CUES.length - 1, targetIdx));
                 var startSec = CUE_RANGES[targetIdx].startSec + 0.05;
                 bgmElapsed = startSec;
@@ -2285,7 +2307,7 @@
                 var mSign = formatMasterSign(A.master);
                 html.push(
                     "<div style='margin-top:22px;padding-top:14px;border-top:1px solid rgba(154,107,47,0.3);'>" +
-                        "<div style='font-size:17px;font-weight:900;color:#7c2d12;'>" + A.dojang.replace(/</g,"&lt;") + "</div>" +
+                        "<div style='font-size:17px;font-weight:900;color:#7c2d12;'>" + formatDojangDream(A.dojang).replace(/</g,"&lt;") + "</div>" +
                         (mSign ? "<div style='margin-top:4px;font-size:14.5px;font-weight:700;color:#5c4223;'>" + mSign.replace(/</g,"&lt;") + "</div>" : "") +
                     "</div>"
                 );
@@ -2440,8 +2462,13 @@
                 else { jumpToCueIndex(curCue + 1); }
             });
             document.getElementById("skipEndBtn").addEventListener("click", function () {
+                if (!CUES.length) return;
                 jumpToCueIndex(CUES.length - 1);
                 showEndCard();
+                setTimeout(function () {
+                    var sg = document.getElementById("subSign");
+                    if (sg) { sg.style.animationDelay = "0.25s"; sg.classList.remove("hidden"); }
+                }, 320);
             });
             document.getElementById("fullReadTopBtn").addEventListener("click", function () { document.getElementById("fullModal").classList.remove("hidden"); });
             document.getElementById("endFullBtn").addEventListener("click", function () { document.getElementById("fullModal").classList.remove("hidden"); });
