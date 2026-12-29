@@ -65,7 +65,7 @@
                 return "";
             }
 
-            // ImgBB 주소 자동 압축/복원 (링크 길이 대폭 단축 · 기존 긴 주소와 100% 호환)
+            // V13/V14 호환 압축 복원 + V15 초단축 통합 패킹(i=id_file.id_file...) 지원
             function expandImgUrl(v) {
                 var s = String(v || "").trim();
                 if (!s) return "";
@@ -73,6 +73,18 @@
                     return "https://i.ibb.co/" + s.slice(3);
                 }
                 return sanitizeUrl(s);
+            }
+
+            function packIbToken(u) {
+                var s = sanitizeUrl(u);
+                if (!s) return "";
+                var m = /^https?:\/\/i\.ibb\.co\/([a-zA-Z0-9]+)\/([a-zA-Z0-9]+)\.jpg$/i.exec(s);
+                return m ? (m[1] + "_" + m[2]) : "";
+            }
+
+            function unpackIbToken(tok) {
+                var m = /^([a-zA-Z0-9]+)_([a-zA-Z0-9]+)$/.exec(String(tok || "").trim());
+                return m ? ("https://i.ibb.co/" + m[1] + "/" + m[2] + ".jpg") : "";
             }
 
             function compressImgUrl(u) {
@@ -99,6 +111,25 @@
 
             var urlPhotos = {};
             var hasUrlPhotos = false;
+
+            // 1) V15 통합 패킹 파라미터(i=thumb.p0.p1.p2.p3.p4.p5) 복원
+            var packedImgs = safeDecode(gp("i"));
+            if (packedImgs) {
+                var segs = packedImgs.split(".");
+                if (!rawThumb && segs[0]) {
+                    var tUrl = unpackIbToken(segs[0]);
+                    if (tUrl) rawThumb = tUrl;
+                }
+                for (var si = 0; si < PHOTO_KEYS.length; si++) {
+                    var u = unpackIbToken(segs[si + 1] || "");
+                    if (u) {
+                        urlPhotos[PHOTO_KEYS[si]] = u;
+                        hasUrlPhotos = true;
+                    }
+                }
+            }
+
+            // 2) 기존 개별 파라미터(p0..p5) 100% 하위 호환
             for (var pi = 0; pi < PHOTO_KEYS.length; pi++) {
                 var pVal = expandImgUrl(safeDecode(gp("p" + pi)));
                 if (pVal) {
@@ -142,7 +173,8 @@
                 normalizeCode: normalizeCode,
                 computeSig: computeSig,
                 sanitizeUrl: sanitizeUrl,
-                compressImgUrl: compressImgUrl
+                compressImgUrl: compressImgUrl,
+                packIbToken: packIbToken
             };
         })();
     </script>
@@ -607,8 +639,18 @@
                             💡 직접 바꾼 썸네일 사진은 위 <strong>노란색 카톡 카드 버튼</strong>으로 보내야 말풍선 그림으로 뜹니다.
                         </div>
                         <div id="kakaoShareDiag" class="hidden" style="padding:10px 12px;border-radius:12px;background:rgba(245,158,11,0.14);border:1px solid rgba(251,191,36,0.48);font-size:11.5px;color:#fde68a;line-height:1.55;word-break:keep-all;"></div>
+
+                        <!-- V15 짧은 주소 결과 표시 박스 -->
+                        <div id="shortUrlResultBox" class="hidden" style="padding:10px 12px;border-radius:12px;background:rgba(16,185,129,0.12);border:1px solid rgba(52,211,153,0.45);display:flex;flex-direction:column;gap:6px;">
+                            <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+                                <span style="font-size:11px;font-weight:800;color:#6ee7b7;">✂️ 짧은 전용 링크가 준비되었습니다</span>
+                                <button id="copyShortOnlyBtn" type="button" class="dir-mini-btn" style="background:#10b981;color:#052e16;padding:4px 9px;">다시 복사</button>
+                            </div>
+                            <div id="shortUrlText" style="font-family:monospace;font-size:12px;font-weight:800;color:#ecfdf5;word-break:break-all;user-select:all;-webkit-user-select:all;"></div>
+                        </div>
+
                         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-                            <button id="copyParentLinkBtn" type="button" class="btn-sub">📋 문자·단톡용 문구+링크 복사</button>
+                            <button id="copyParentLinkBtn" type="button" class="btn-sub">✂️ 짧은 링크 + 문구 복사</button>
                             <button id="previewParentBtn" type="button" class="btn-sub" style="border-color:rgba(232,188,128,0.45);color:#fce7c6;">👀 학부모 화면 미리보기</button>
                         </div>
                     </div>
@@ -897,7 +939,7 @@
             var SHEET_ID = "14j0m3A2uq1oWAc9JYrzg5mlPLrxjh2lJXZk1USrGBFU";
             var SHEET_NAME = "시트1";
             var CACHE_KEY_SHEET = "bh_dawn_sheet_cache_v11";
-            var SHEET_CACHE_TTL_MS = 10 * 60 * 1000; // 10분 유효 캐시
+            var SHEET_CACHE_TTL_MS = 10 * 60 * 1000;
             var CACHE_PREFIX_FORM = "bh_dawn_form_v11_";
             var CACHE_LAST_CODE = "bh_dawn_last_code_v11";
 
@@ -1067,7 +1109,6 @@
                 sc.onerror = loadSheetCsvFallback;
                 document.head.appendChild(sc);
 
-                // 5초 내 JSONP 응답이 없으면 CSV 백업 로더로 자동 전환
                 sheetLoadTimer = setTimeout(function () {
                     if (!sheetReqDone) loadSheetCsvFallback();
                 }, 5000);
@@ -1236,7 +1277,6 @@
                             safe = safe.split(kw).join('<span class="warm-hl">' + kw + '</span>');
                         }
                     }
-                    // Calm, unhurried 1.32s per line pacing with 0.35s opening breath
                     var delay = (0.35 + step * 1.32).toFixed(2);
                     out.push('<span class="reveal-line" style="animation-delay:' + delay + 's">' + safe + '</span>');
                     step++;
@@ -1265,7 +1305,6 @@
                 { lbl: "2027년 1월, 진심을 담아", mood: "mood-sunrise", art: "sunrise", lvl: 2, isFinal: true, climax: true, txt: "2027년 1월,\n아이의 성장을 가장 가까이서 응원하는\n한 사람의 지도자로서 진심을 담아…." }
             ];
 
-            // Dynamic Breathable Reading-Pace Timeline (~3m 10s total)
             var CUE_TIMINGS = (function () {
                 var durs = [], tot = 0;
                 for (var i = 0; i < CUES.length; i++) {
@@ -1405,7 +1444,6 @@
                 if (photoSwapTimer) { clearTimeout(photoSwapTimer); photoSwapTimer = null; }
             }
 
-            // 외부 이미지 로드 실패 시 엑박 대신 자연스럽게 숨김 (따뜻한 기본 배경 유지)
             document.getElementById("scenePhotoImg").addEventListener("error", function () {
                 document.getElementById("photoFrameInner").classList.remove("visible");
             });
@@ -1413,7 +1451,6 @@
                 document.getElementById("arriveThumbBanner").classList.add("hidden");
             });
 
-            // 카톡 답장 등 백그라운드 전환 시 자동 일시정지 (돌아왔을 때 끝으로 점프하는 현상 방지)
             document.addEventListener("visibilitychange", function () {
                 if (A.mode !== "parent") return;
                 var playerVisible = !document.getElementById("playerStage").classList.contains("hidden");
@@ -1721,7 +1758,6 @@
                 c.width = 1080; c.height = 1350;
                 var ctx = c.getContext("2d");
 
-                // Warm dawn-to-sunrise editorial background
                 var bg = ctx.createLinearGradient(0, 0, 0, 1350);
                 bg.addColorStop(0, "#1d1410");
                 bg.addColorStop(0.5, "#42291c");
@@ -1729,14 +1765,12 @@
                 ctx.fillStyle = bg;
                 ctx.fillRect(0, 0, 1080, 1350);
 
-                // Soft warm glow halo
                 var halo = ctx.createRadialGradient(540, 420, 40, 540, 420, 560);
                 halo.addColorStop(0, "rgba(255, 226, 174, 0.24)");
                 halo.addColorStop(1, "rgba(255, 226, 174, 0)");
                 ctx.fillStyle = halo;
                 ctx.fillRect(0, 0, 1080, 1350);
 
-                // Inner parchment card frame
                 ctx.fillStyle = "rgba(253, 248, 238, 0.96)";
                 ctx.strokeStyle = "#d4a66a";
                 ctx.lineWidth = 4;
@@ -1745,7 +1779,6 @@
                 ctx.fill();
                 ctx.stroke();
 
-                // Delicate inner gold hairline
                 ctx.strokeStyle = "rgba(180, 130, 70, 0.35)";
                 ctx.lineWidth = 1.5;
                 ctx.strokeRect(102, 118, 876, 1114);
@@ -1759,12 +1792,10 @@
                 ctx.font = "700 48px 'Gowun Batang', Batang, serif";
                 ctx.fillText("10년 뒤, " + childName + "에게", 540, 290);
 
-                // Gold divider
                 ctx.strokeStyle = "#cf9855";
                 ctx.lineWidth = 2;
                 ctx.beginPath(); ctx.moveTo(450, 336); ctx.lineTo(630, 336); ctx.stroke();
 
-                // Main parent message
                 ctx.fillStyle = "#241c16";
                 ctx.font = "700 40px 'Gowun Batang', Batang, serif";
                 var lines = wrapCanvasLines(ctx, "“" + msgText + "”", 740);
@@ -1773,12 +1804,10 @@
                     ctx.fillText(lines[i], 540, startY + i * 74);
                 }
 
-                // Parent signature
                 ctx.fillStyle = "#7c2d12";
                 ctx.font = "700 32px 'Gowun Batang', Batang, serif";
                 ctx.fillText("— " + (parentName || "사랑하는 부모님이") + " —", 540, 910);
 
-                // Footer dojang & master seal
                 ctx.strokeStyle = "rgba(180, 130, 70, 0.35)";
                 ctx.beginPath(); ctx.moveTo(220, 1005); ctx.lineTo(860, 1005); ctx.stroke();
 
@@ -1864,7 +1893,6 @@
                 var capText = "🕰️ [2037 타임캡슐 · " + A.dojang + "]\n" +
                     "10년 뒤 " + lastCapsuleChild + "에게:\n“" + lastCapsuleMsg + "”\n(" + lastCapsuleParent + ")";
 
-                // 1) 모바일 네이티브 파일 공유(카톡/문자로 엽서 이미지 + 글 동시 전송)
                 var file = dataUrlToFile(lastCapsuleDataUrl, "2037_타임캡슐_" + lastCapsuleChild + ".png");
                 if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
                     navigator.share({
@@ -1879,7 +1907,6 @@
                     return;
                 }
 
-                // 2) 파일 공유 미지원 기기: 엽서 자동 저장 + 관장님 문자/오픈채팅/복사 연결
                 downloadCapsulePng();
                 if (A.phone) {
                     toast("💾 엽서가 저장되었습니다! 관장님 문자 창을 엽니다.");
@@ -1894,7 +1921,6 @@
                 }
             });
 
-            // Real Reply Modal
             document.getElementById("openReplyBtn").addEventListener("click", function () {
                 var mLabel = A.master ? (A.master + " 관장님") : (A.dojang + " 관장님");
                 document.getElementById("replyModalTitle").textContent = "💌 " + mLabel + "께 감사 한 줄 답장";
@@ -1944,17 +1970,24 @@
                 }
             });
 
-            // 6. DIRECTOR PORTAL LOGIC (도장 코드별 100% 격리 + 업로드 중 발송 잠금 + 12초 타임아웃)
+            // 6. DIRECTOR PORTAL LOGIC (도장별 100% 격리 + V15 2단계 초단축 링크 엔진)
             var activeMember = null;
             var DIR_SLOTS = [{"key":"album","title":"1구간 · 예전 사진첩","desc":"처음 흰 띠를 매고 서 있던 아이들 사진"},{"key":"sleep","title":"2구간 · 훌쩍 자란 얼굴들","desc":"오늘 도장에서 만난 아이들을 떠올리는 구간"},{"key":"dojang","title":"3구간 · 우리 도장 아이들","desc":"도장 문을 열고 달려오는 아이들"},{"key":"journal","title":"4구간 · 마음을 담는 기록","desc":"행복·용기·따뜻한 마음을 기록"},{"key":"future","title":"5구간 · 5년·10년 후","desc":"먼 훗날 기록을 펼쳐보는 구간"},{"key":"sunrise","title":"6구간 · 개인성장밴드·서명","desc":"2027년 1월 마지막 서명 구간"}];
             var dirCustomThumb = { preview: "", shareUrl: "" };
             var dirCustomPhotos = {};
             var pendingUploads = 0;
+            var shortUrlCache = {};
+            var lastReadyShareText = "";
 
             document.getElementById("dirThumbSection").classList.toggle("hidden", !A.allowDirThumb);
             document.getElementById("dirPhotosSection").classList.toggle("hidden", !A.allowDirPhotos);
             if (A.isSimMode) {
                 document.getElementById("simQuickUnlockBtn").classList.remove("hidden");
+            }
+
+            function hideShortUrlBox() {
+                var bx = document.getElementById("shortUrlResultBox");
+                if (bx) bx.classList.add("hidden");
             }
 
             function syncUploadLockUi() {
@@ -1969,7 +2002,7 @@
                     shareBtn.disabled = false;
                     copyBtn.disabled = false;
                     shareBtn.textContent = "💬 카카오톡 예쁜 카드로 바로 보내기 (맞춤 썸네일)";
-                    copyBtn.textContent = "📋 문자·단톡용 문구+링크 복사";
+                    copyBtn.textContent = "✂️ 짧은 링크 + 문구 복사";
                 }
             }
 
@@ -1984,10 +2017,10 @@
                 document.getElementById("dirThumbUrlInput").value = "";
                 document.getElementById("dirThumbErr").classList.add("hidden");
                 document.getElementById("dirPhotoErr").classList.add("hidden");
+                hideShortUrlBox();
             }
 
             function loadDirFormForCode(code, rec) {
-                // 1순위 핵심: 도장이 바뀔 때마다 이전 도장 메모리를 100% 비운 뒤 해당 도장 코드 데이터만 로드
                 resetDirFormState();
                 var loadedMaster = "";
                 try {
@@ -2014,7 +2047,6 @@
                     }
                 } catch (e) {}
 
-                // 저장된 커스텀 성함이 없으면 무조건 해당 도장의 구글 시트 관장명으로 채움
                 document.getElementById("dirMasterInput").value = loadedMaster || (rec && rec.master ? rec.master : "");
                 syncThumbUi();
                 renderDirPhotoGrid();
@@ -2097,6 +2129,7 @@
 
             function saveDirForm() {
                 if (!activeMember || !activeMember.code) return;
+                hideShortUrlBox();
                 try {
                     var photoUrlMap = {};
                     for (var i = 0; i < A.photoKeys.length; i++) {
@@ -2178,7 +2211,6 @@
                             if (A.imgbbKey) {
                                 toast("☁️ 가로 사진 업로드 중... (완료 전 발송 자동 잠금)");
                                 uploadToImgBB(dataUrl, function (url, ok, reason) {
-                                    // 업로드 도중 다른 도장으로 인증을 바꿨다면 이전 업로드 결과를 버려 섞임 방지!
                                     if (!activeMember || activeMember.code !== ownerCode) return;
                                     if (ok && url) {
                                         if (!dirCustomPhotos[k]) return;
@@ -2294,6 +2326,7 @@
                 f.classList.remove("hidden");
             }
 
+            // V15 1차 자체 초압축 URL 생성기 (사진 7장을 단일 i= 파라미터로 패킹 + 시트 기본 관장명 생략)
             function buildParentUrl() {
                 if (!activeMember) return "";
                 var base = (window.location.protocol === "http:" || window.location.protocol === "https:") && window.location.pathname.indexOf("srcdoc") === -1
@@ -2302,29 +2335,101 @@
                 var p = new URLSearchParams();
                 p.set("c", activeMember.code);
                 p.set("d", activeMember.dojang);
-                var mName = document.getElementById("dirMasterInput").value.trim() || activeMember.master || "";
-                if (mName) p.set("m", mName);
+
+                // 구글 시트 관장명과 동일하면 m 파라미터 생략 (학부모 화면에서 시트와 자동 연동)
+                var mName = document.getElementById("dirMasterInput").value.trim();
+                if (mName && mName !== (activeMember.master || "").trim()) {
+                    p.set("m", mName);
+                }
+
                 var bUrl = A.sanitizeUrl(document.getElementById("dirBandInput").value);
                 if (bUrl) p.set("b", bUrl);
                 var phNum = document.getElementById("dirPhoneInput").value.replace(/[^0-9]/g, "").slice(0, 13);
                 if (phNum) p.set("ph", phNum);
                 var chUrl = A.sanitizeUrl(document.getElementById("dirChatInput").value);
                 if (chUrl) p.set("ch", chUrl);
-                if (A.allowDirThumb && dirCustomThumb.shareUrl) p.set("th", A.compressImgUrl(dirCustomThumb.shareUrl));
+
+                // ImgBB jpg 사진들을 단일 i= 슬롯(0:썸네일, 1..6:중간사진)으로 초압축 패킹
+                var packedSlots = ["", "", "", "", "", "", ""];
+                var hasPacked = false;
+
+                if (A.allowDirThumb && dirCustomThumb.shareUrl) {
+                    var tTok = A.packIbToken(dirCustomThumb.shareUrl);
+                    if (tTok) { packedSlots[0] = tTok; hasPacked = true; }
+                    else { p.set("th", A.compressImgUrl(dirCustomThumb.shareUrl)); }
+                }
+
                 if (A.allowDirPhotos) {
                     for (var i = 0; i < A.photoKeys.length; i++) {
                         var k = A.photoKeys[i];
                         if (dirCustomPhotos[k] && dirCustomPhotos[k].shareUrl) {
-                            p.set("p" + i, A.compressImgUrl(dirCustomPhotos[k].shareUrl));
+                            var pTok = A.packIbToken(dirCustomPhotos[k].shareUrl);
+                            if (pTok) { packedSlots[i + 1] = pTok; hasPacked = true; }
+                            else { p.set("p" + i, A.compressImgUrl(dirCustomPhotos[k].shareUrl)); }
                         }
                     }
                 }
+
+                if (hasPacked) {
+                    var lastIdx = packedSlots.length - 1;
+                    while (lastIdx >= 0 && !packedSlots[lastIdx]) lastIdx--;
+                    if (lastIdx >= 0) {
+                        p.set("i", packedSlots.slice(0, lastIdx + 1).join("."));
+                    }
+                }
+
                 p.set("sig", A.computeSig(activeMember.code, activeMember.dojang));
                 return base + "?" + p.toString();
             }
 
-            function buildShareText() {
-                return "✉️ 어느 새벽, 우리 아이들을 생각하며 적은 영상편지가 도착했습니다.\n\n소리를 켜고 [" + activeMember.dojang + "]에서 띄운 편지 봉투를 열어보세요 👇\n" + buildParentUrl();
+            // V15 2차 자동 짧은 주소 엔진 (is.gd JSONP · CORS 우회 · 3초 타임아웃 · 실패 시 1차 압축 URL 자동 유지)
+            function shortenUrlAuto(longUrl, onDone) {
+                if (!longUrl) { onDone("", false); return; }
+                if (shortUrlCache[longUrl]) { onDone(shortUrlCache[longUrl], true); return; }
+
+                var cbName = "__bhIsGdCb_" + Date.now() + "_" + Math.floor(Math.random() * 10000);
+                var settled = false;
+                var sc = document.createElement("script");
+
+                function cleanup() {
+                    clearTimeout(tid);
+                    try { delete window[cbName]; } catch (e) { window[cbName] = undefined; }
+                    if (sc && sc.parentNode) sc.parentNode.removeChild(sc);
+                }
+
+                var tid = setTimeout(function () {
+                    if (settled) return;
+                    settled = true;
+                    cleanup();
+                    onDone(longUrl, false);
+                }, 3200);
+
+                window[cbName] = function (resp) {
+                    if (settled) return;
+                    settled = true;
+                    cleanup();
+                    if (resp && resp.shorturl) {
+                        shortUrlCache[longUrl] = resp.shorturl;
+                        onDone(resp.shorturl, true);
+                    } else {
+                        onDone(longUrl, false);
+                    }
+                };
+
+                sc.async = true;
+                sc.onerror = function () {
+                    if (settled) return;
+                    settled = true;
+                    cleanup();
+                    onDone(longUrl, false);
+                };
+                sc.src = "https://is.gd/create.php?format=json&callback=" + cbName + "&url=" + encodeURIComponent(longUrl);
+                document.head.appendChild(sc);
+            }
+
+            function buildShareText(customUrl) {
+                var targetUrl = customUrl || buildParentUrl();
+                return "✉️ 어느 새벽, 우리 아이들을 생각하며 적은 영상편지가 도착했습니다.\n\n소리를 켜고 [" + activeMember.dojang + "]에서 띄운 편지 봉투를 열어보세요 👇\n" + targetUrl;
             }
 
             function verifyDirector() {
@@ -2341,7 +2446,6 @@
 
                 activeMember = rec;
                 document.getElementById("codeInput").value = rec.code;
-                // 1순위 핵심: 이전 도장의 사진·성함·밴드 주소를 완전히 비우고 현재 인증된 도장 데이터만 로드
                 loadDirFormForCode(rec.code, rec);
                 document.getElementById("authFeedback").classList.add("hidden");
                 document.getElementById("dirWelcomeText").textContent = rec.dojang + (rec.master ? " (" + rec.master + " 관장님)" : "") + " 인증 완료";
@@ -2369,25 +2473,60 @@
                 toast("🧪 관장님 성함·연락처·사진·썸네일 등록 폼이 열렸습니다!");
             });
 
-            function copySafe(txt) {
+            function copySafe(txt, customOkMsg) {
+                var okMsg = customOkMsg || "📋 카톡 안내문과 전용 링크가 복사되었습니다!";
                 if (navigator.clipboard && navigator.clipboard.writeText) {
                     navigator.clipboard.writeText(txt).then(function () {
-                        toast("📋 카톡 안내문과 전용 링크가 복사되었습니다!");
-                    }).catch(function () { legacyCopy(txt); });
-                } else { legacyCopy(txt); }
+                        toast(okMsg);
+                    }).catch(function () { legacyCopy(txt, okMsg); });
+                } else { legacyCopy(txt, okMsg); }
             }
-            function legacyCopy(txt) {
+            function legacyCopy(txt, okMsg) {
                 var ta = document.createElement("textarea");
                 ta.value = txt; ta.style.position = "fixed"; ta.style.top = "-9999px";
                 document.body.appendChild(ta); ta.focus(); ta.select();
                 try { document.execCommand("copy"); } catch (e) {}
                 document.body.removeChild(ta);
-                toast("📋 카톡 안내문과 전용 링크가 복사되었습니다!");
+                toast(okMsg || "📋 카톡 안내문과 전용 링크가 복사되었습니다!");
             }
+
+            document.getElementById("copyShortOnlyBtn").addEventListener("click", function () {
+                if (lastReadyShareText) {
+                    copySafe(lastReadyShareText, "✂️ 짧은 링크와 안내문이 복사되었습니다!");
+                }
+            });
 
             document.getElementById("copyParentLinkBtn").addEventListener("click", function () {
                 if (pendingUploads > 0) { toast("⏳ 사진 업로드가 끝난 뒤 복사해 주세요."); return; }
-                if (activeMember) copySafe(buildShareText());
+                if (!activeMember) return;
+                var copyBtn = document.getElementById("copyParentLinkBtn");
+                var longUrl = buildParentUrl();
+
+                if (shortUrlCache[longUrl]) {
+                    var cachedShort = shortUrlCache[longUrl];
+                    lastReadyShareText = buildShareText(cachedShort);
+                    document.getElementById("shortUrlText").textContent = cachedShort;
+                    document.getElementById("shortUrlResultBox").classList.remove("hidden");
+                    copySafe(lastReadyShareText, "✂️ 짧은 링크(" + cachedShort + ") + 안내문이 복사되었습니다!");
+                    return;
+                }
+
+                copyBtn.disabled = true;
+                copyBtn.textContent = "✂️ 짧은 주소 만드는 중...";
+
+                shortenUrlAuto(longUrl, function (finalUrl, wasShortened) {
+                    copyBtn.disabled = false;
+                    copyBtn.textContent = "✂️ 짧은 링크 + 문구 복사";
+                    lastReadyShareText = buildShareText(finalUrl);
+                    document.getElementById("shortUrlText").textContent = finalUrl;
+                    document.getElementById("shortUrlResultBox").classList.remove("hidden");
+                    copySafe(
+                        lastReadyShareText,
+                        wasShortened
+                            ? "✂️ 초단축 링크(" + finalUrl + ") + 안내문이 복사되었습니다!"
+                            : "📋 압축된 전용 링크 + 안내문이 복사되었습니다!"
+                    );
+                });
             });
 
             document.getElementById("shareKakaoNowBtn").addEventListener("click", function () {
@@ -2401,9 +2540,9 @@
                 var diagReason = "";
 
                 if (!A.kakaoJsKey) {
-                    diagReason = "⚠️ 본부 패치기에 카카오 JavaScript 키가 비어 있어 일반 공유/복사로 전환했습니다.";
+                    diagReason = "⚠️ 본부 패치기에 카카오 JavaScript 키가 비어 있어 짧은 링크 복사로 전환합니다.";
                 } else if (!window.Kakao) {
-                    diagReason = "⚠️ 카카오 공유 모듈이 아직 로딩되지 않았거나 네트워크에서 차단되어 일반 공유/복사로 전환했습니다. (잠시 후 다시 눌러보세요)";
+                    diagReason = "⚠️ 카카오 공유 모듈이 아직 로딩되지 않아 짧은 링크 복사로 전환합니다. (잠시 후 다시 눌러보세요)";
                 } else if (ensureKakaoInit()) {
                     try {
                         window.Kakao.Share.sendDefault({
@@ -2418,10 +2557,10 @@
                         });
                         return;
                     } catch (e) {
-                        diagReason = "⚠️ 카카오 카드 전송이 차단되었습니다. (카카오 개발자센터 → 플랫폼 키 → Default JS Key 수정 → JavaScript SDK 도메인에 https://bh-master.github.io 등록 확인 필요) 우선 문구+링크로 공유합니다.";
+                        diagReason = "⚠️ 카카오 카드 전송이 차단되었습니다. (카카오 개발자센터 → 플랫폼 키 → Default JS Key 수정 → JavaScript SDK 도메인에 https://bh-master.github.io 등록 확인 필요) 우선 짧은 링크로 공유합니다.";
                     }
                 } else {
-                    diagReason = "⚠️ 카카오 키 초기화에 실패하여 일반 공유/복사로 전환했습니다. (키 오타 또는 도메인 설정을 확인해 주세요)";
+                    diagReason = "⚠️ 카카오 키 초기화에 실패하여 짧은 링크로 공유합니다.";
                 }
 
                 if (diagReason && diagEl) {
@@ -2429,12 +2568,14 @@
                     diagEl.classList.remove("hidden");
                 }
 
-                var txt = "✉️ 어느 새벽, 우리 아이들을 생각하며 적은 영상편지가 도착했습니다.\n소리를 켜고 [" + activeMember.dojang + "]에서 띄운 편지 봉투를 열어보세요 👇";
-                if (navigator.share) {
-                    navigator.share({ title: "[" + activeMember.dojang + "] " + A.defaultOgTitle, text: txt, url: url }).catch(function () { copySafe(buildShareText()); });
-                } else {
-                    copySafe(buildShareText());
-                }
+                shortenUrlAuto(url, function (finalUrl) {
+                    var txt = "✉️ 어느 새벽, 우리 아이들을 생각하며 적은 영상편지가 도착했습니다.\n소리를 켜고 [" + activeMember.dojang + "]에서 띄운 편지 봉투를 열어보세요 👇";
+                    if (navigator.share) {
+                        navigator.share({ title: "[" + activeMember.dojang + "] " + A.defaultOgTitle, text: txt, url: finalUrl }).catch(function () { copySafe(buildShareText(finalUrl)); });
+                    } else {
+                        copySafe(buildShareText(finalUrl));
+                    }
+                });
             });
 
             document.getElementById("previewParentBtn").addEventListener("click", function () {
