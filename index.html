@@ -16,7 +16,9 @@
     <script>
         (function () {
             "use strict";
+            var CAMPAIGN_ID = "2027-01";
             var SIGN_SALT = "BYEOLHA_DAWN_2027";
+            var SIGN_SALT_V2 = "BYEOLHA_V18_FULL_" + CAMPAIGN_ID;
             var DOMAIN_LOCK_ON = true;
             var ALLOWED_HOSTS = ["bh-master.github.io","localhost","127.0.0.1"];
             var PHOTO_KEYS = ["album", "sleep", "dojang", "journal", "future", "sunrise"];
@@ -38,8 +40,7 @@
                 return m ? ("BH-" + m[1]) : s;
             }
 
-            function computeSig(code, dojang) {
-                var payload = normalizeCode(code) + "|" + String(dojang || "").trim() + "|" + SIGN_SALT;
+            function hash8(payload) {
                 var h1 = 0x811c9dc5, h2 = 5381;
                 for (var i = 0; i < payload.length; i++) {
                     var ch = payload.charCodeAt(i);
@@ -49,6 +50,27 @@
                 var hex = ((h1 ^ ((h2 << 13) | (h2 >>> 19))) >>> 0).toString(16);
                 while (hex.length < 8) hex = "0" + hex;
                 return hex.slice(-8).toLowerCase();
+            }
+
+            // 구형 링크 하위 호환 검증용 (code + dojang)
+            function computeSigLegacy(code, dojang) {
+                return hash8(normalizeCode(code) + "|" + String(dojang || "").trim() + "|" + SIGN_SALT);
+            }
+
+            // [V18 완치 4] 전 파라미터 무결성 서명 (전화번호·밴드·오픈채팅·관장명·이미지 목록 변조 즉시 차단)
+            function computeSigV2(opts) {
+                var o = opts || {};
+                var payload = [
+                    normalizeCode(o.code),
+                    String(o.dojang || "").trim(),
+                    String(o.master || "").trim(),
+                    String(o.band || "").trim(),
+                    String(o.phone || "").replace(/[^0-9]/g, "").slice(0, 13),
+                    String(o.chat || "").trim(),
+                    String(o.packedImgs || "").trim(),
+                    SIGN_SALT_V2
+                ].join("|");
+                return hash8(payload);
             }
 
             function safeDecode(v) {
@@ -98,11 +120,12 @@
             var rawBand = sanitizeUrl(safeDecode(gp("b")));
             var rawThumb = expandImgUrl(safeDecode(gp("th")));
             var rawSig = safeDecode(gp("sig")).toLowerCase();
+            var rawSv = safeDecode(gp("sv"));
+            var packedImgs = safeDecode(gp("i"));
 
             var urlPhotos = {};
             var hasUrlPhotos = false;
 
-            var packedImgs = safeDecode(gp("i"));
             if (packedImgs) {
                 var parts = packedImgs.split(",");
                 if (parts[0] && !rawThumb) rawThumb = expandImgUrl(parts[0]);
@@ -127,14 +150,24 @@
             if (!isHostAllowed()) {
                 mode = "domain_blocked";
             } else if (rawCode || rawDojang || rawSig) {
-                if (rawCode && rawDojang && (rawSig === "__sim_valid__" || (rawSig && rawSig === computeSig(rawCode, rawDojang)))) {
-                    mode = "parent";
-                } else {
-                    mode = "tampered";
+                var isSigValid = false;
+                if (rawCode && rawDojang) {
+                    if (rawSig === "__sim_valid__") {
+                        isSigValid = true;
+                    } else if (rawSv === "2") {
+                        isSigValid = Boolean(rawSig && rawSig === computeSigV2({
+                            code: rawCode, dojang: rawDojang, master: rawMaster,
+                            band: rawBand, phone: rawPhone, chat: rawChat, packedImgs: packedImgs
+                        }));
+                    } else {
+                        isSigValid = Boolean(rawSig && rawSig === computeSigLegacy(rawCode, rawDojang));
+                    }
                 }
+                mode = isSigValid ? "parent" : "tampered";
             }
 
             window.__BH_APP__ = {
+                campaignId: CAMPAIGN_ID,
                 mode: mode,
                 isSimMode: false,
                 isPreviewFromDirector: false,
@@ -159,7 +192,7 @@
                 defaultOgImage: "https://bh-master.github.io/byeolha-letter27.01/thumb.jpg",
                 photoKeys: PHOTO_KEYS,
                 normalizeCode: normalizeCode,
-                computeSig: computeSig,
+                computeSigV2: computeSigV2,
                 sanitizeUrl: sanitizeUrl,
                 compressImgUrl: compressImgUrl
             };
@@ -169,10 +202,26 @@
     <style>
         html.bh-booting body { visibility: hidden !important; opacity: 0 !important; }
         * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        html { -webkit-text-size-adjust: 100%; }
         html, body {
             margin: 0; padding: 0; width: 100%; min-height: 100dvh; overflow-x: hidden;
             background: #120d0a; color: #fdf8f0;
             font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Malgun Gothic", sans-serif;
+        }
+        /* [V19 모바일 1] 아이폰(iOS)·터치 기기 입력창 포커스 시 자동 확대(Zoom-in) 원천 차단 */
+        @media (max-width: 1024px), (hover: none) and (pointer: coarse) {
+            input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+            textarea,
+            select {
+                font-size: 16px !important;
+            }
+        }
+        @supports (-webkit-touch-callout: none) {
+            input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+            textarea,
+            select {
+                font-size: 16px !important;
+            }
         }
         body {
             background: radial-gradient(circle at 50% 18%, #281b14 0%, #160f0b 58%, #0e0907 100%);
@@ -217,7 +266,9 @@
             border-radius: 13px; background: #140e0b; border: 1px solid #35271f; padding: 8px;
             display: flex; flex-direction: column; gap: 6px;
         }
-        .dir-slot-card.filled { border-color: rgba(232, 188, 128, 0.65); }
+        .dir-slot-card.filled { border-color: rgba(52, 211, 153, 0.65); }
+        .dir-slot-card.uploading { border-color: rgba(251, 191, 36, 0.75); }
+        .dir-slot-card.failed { border-color: rgba(244, 63, 94, 0.9); background: rgba(76, 15, 25, 0.55); }
         .dir-slot-preview {
             width: 100%; aspect-ratio: 16 / 9; border-radius: 9px; overflow: hidden;
             border: 1px dashed #4c392d; background: #0d0907; position: relative;
@@ -225,12 +276,26 @@
             cursor: pointer; text-align: center;
         }
         .dir-slot-preview img { width: 100%; height: 100%; object-fit: cover; display: block; }
+        .slot-overlay-badge {
+            position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+            font-size: 10.5px; font-weight: 900; padding: 6px; text-align: center; line-height: 1.35;
+        }
+        .slot-overlay-badge.uploading { background: rgba(15, 10, 8, 0.72); color: #fde68a; }
+        .slot-overlay-badge.failed { background: rgba(136, 19, 55, 0.84); color: #ffe4e6; }
         .dir-mini-btn { padding: 4px 8px; border-radius: 8px; font-size: 10px; font-weight: 800; cursor: pointer; border: 0; }
+        /* [V19 모바일 3] URL 입력칸 7개 기본 숨김 → 고급 설정 토글 시에만 표시 */
         .dir-url-inp {
-            width: 100%; padding: 6px 8px; border-radius: 8px; background: #0b0806;
-            border: 1px solid #33251d; color: #e2d5c5; font-size: 10.5px; outline: none;
+            display: none;
+            width: 100%; padding: 7px 9px; border-radius: 8px; background: #0b0806;
+            border: 1px solid #33251d; color: #e2d5c5; font-size: 11px; outline: none;
         }
         .dir-url-inp:focus { border-color: #e8bc80; }
+        #dirUnlockedBox.show-url-inputs .dir-url-inp { display: block; }
+        .url-toggle-btn {
+            align-self: flex-start; padding: 6px 10px; border-radius: 9px;
+            border: 1px dashed rgba(232, 188, 128, 0.35); background: rgba(24, 17, 14, 0.65);
+            color: #d6c7b4; font-size: 11px; font-weight: 700; cursor: pointer;
+        }
 
         /* 2. PARENT BROADCAST DOCUMENTARY FILM CONTAINER */
         .cinema-box {
@@ -380,6 +445,7 @@
         .story-area {
             flex: 1; width: 100%; display: flex; flex-direction: column; align-items: center;
             justify-content: center; padding: 10px 2px; overflow-y: auto;
+            cursor: pointer;
         }
         .story-area.has-photos { justify-content: flex-start; padding-top: 10px; }
 
@@ -387,6 +453,37 @@
         .photo-stage-slot {
             width: 100%; aspect-ratio: 16 / 9; max-height: 196px; flex-shrink: 0;
             margin-bottom: 14px; position: relative; border-radius: 16px; overflow: hidden;
+            transition: max-height 0.65s ease, margin-bottom 0.65s ease, opacity 0.55s ease;
+        }
+        /* [V19 모바일 4] 엔딩 카드 등장 시 사진 슬롯을 부드럽게 접어 타임캡슐·답장 버튼을 한 화면에 바로 노출 */
+        .story-area.ending-active .photo-stage-slot {
+            max-height: 0 !important;
+            margin-bottom: 0 !important;
+            opacity: 0 !important;
+            pointer-events: none;
+        }
+        .story-area.ending-active .chapter-bar {
+            margin-bottom: 8px;
+        }
+        .story-area.ending-active .sub-box {
+            min-height: auto;
+            padding-bottom: 4px;
+        }
+        .story-area.ending-active .sign-reveal {
+            margin-top: 12px;
+            padding-top: 10px;
+        }
+        .tap-pause-indicator {
+            position: absolute; left: 50%; top: 48%; transform: translate(-50%, -50%) scale(0.92);
+            z-index: 25; pointer-events: none; opacity: 0;
+            padding: 11px 18px; border-radius: 9999px;
+            background: rgba(14, 9, 6, 0.86); border: 1.5px solid rgba(235, 196, 140, 0.65);
+            color: #fce7c6; font-size: 13px; font-weight: 800; letter-spacing: 0.04em;
+            box-shadow: 0 10px 28px rgba(0, 0, 0, 0.65);
+            transition: opacity 0.22s ease, transform 0.22s ease;
+        }
+        .tap-pause-indicator.show {
+            opacity: 1; transform: translate(-50%, -50%) scale(1);
         }
         .photo-frame-inner {
             position: absolute; inset: 0; border-radius: 16px; overflow: hidden;
@@ -485,6 +582,15 @@
         .capsule-preview-img {
             width: 100%; border-radius: 14px; border: 1.5px solid #c99a5b;
             box-shadow: 0 12px 28px rgba(0,0,0,0.22); display: block;
+            -webkit-touch-callout: default !important;
+            user-select: auto !important;
+            -webkit-user-select: auto !important;
+        }
+        .capsule-longpress-guide {
+            padding: 8px 11px; border-radius: 11px;
+            background: #fef3c7; border: 1px solid #d97706;
+            color: #78350f; font-size: 11.5px; font-weight: 800;
+            text-align: center; line-height: 1.45; word-break: keep-all;
         }
         .blocked-card { width: 92%; max-width: 420px; margin: auto; border-radius: 24px; padding: 30px 22px; background: rgba(24,16,13,0.96); border: 1.5px solid rgba(244,63,94,0.5); text-align: center; }
         .toast-bar {
@@ -500,13 +606,13 @@
     <canvas id="dawnCanvas"></canvas>
     <button id="backToDirBtn" type="button" class="back-dir-btn hidden">⬅ 관장님 발송 화면으로</button>
 
-    <!-- LAYER 1: DIRECTOR PORTAL (V17 MASTER-APP PASSWORD SYNC) -->
+    <!-- LAYER 1: DIRECTOR PORTAL (V18 DATA-INTEGRITY & FAIL-CLOSED) -->
     <main id="directorLayer" class="layer hidden">
         <div class="dir-wrap">
             <section class="dir-card">
                 <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;margin-bottom:10px;">
                     <span class="pill-tag" style="background:rgba(232,188,128,0.16);border:1px solid rgba(232,188,128,0.45);color:#f7e4c3;">
-                        🎬 별하 정회원 관장님 전용
+                        🎬 별하 정회원 관장님 전용 · 2027-01
                     </span>
                     <span id="sheetBadge" style="font-size:11px;font-weight:800;color:#6ee7b7;">⏳ 회원 명부 확인 중...</span>
                 </div>
@@ -548,11 +654,14 @@
                 <div id="dirUnlockedBox" class="hidden" style="margin-top:16px;padding-top:15px;border-top:1px solid rgba(255,236,209,0.12);display:flex;flex-direction:column;gap:14px;">
                     <div style="padding:10px 13px;border-radius:12px;background:rgba(16,185,129,0.14);border:1px solid rgba(52,211,153,0.4);font-size:12.5px;font-weight:900;color:#ecfdf5;">
                         ✅ <span id="dirWelcomeText"></span>
+                        <div style="font-size:10.5px;font-weight:700;color:#a7f3d0;margin-top:3px;">
+                            🗂️ 캠페인 [2027-01] 전용 사진 저장소 격리됨 · 도장 프로필 자동 연동
+                        </div>
                     </div>
 
                     <div>
                         <label for="dirMasterInput" style="display:block;font-size:12px;font-weight:800;color:#f3d29b;margin-bottom:6px;">
-                            2. 엔딩에 표시할 관장님 성함 (구글 시트 자동 입력 · 수정 가능)
+                            2. 엔딩에 표시할 관장님 성함 (전 월호 자동 유지 · 수정 가능)
                         </label>
                         <input id="dirMasterInput" type="text" class="inp-box" style="font-size:13.5px;"
                                placeholder="예: 정규화 (엔딩에 '정규화 관장 올림'으로 표시됩니다)">
@@ -572,6 +681,7 @@
                         <div id="dirThumbErr" class="hidden" style="padding:7px 10px;border-radius:9px;background:rgba(159,18,57,0.35);border:1px solid rgba(244,63,94,0.5);font-size:11px;color:#fecdd3;font-weight:700;"></div>
                         <label class="dir-slot-preview" style="max-height:138px;">
                             <img id="dirThumbImg" alt="대표 썸네일 미리보기" class="hidden">
+                            <div id="dirThumbOverlay" class="slot-overlay-badge hidden"></div>
                             <div id="dirThumbPlaceholder" style="padding:10px;">
                                 <div style="font-size:18px;">🌅</div>
                                 <div style="font-size:11px;font-weight:800;color:#d6cbc0;margin-top:2px;">대표 가로 사진 선택 (16:9)</div>
@@ -589,18 +699,21 @@
                             <span style="font-size:12px;font-weight:800;color:#f3d29b;">
                                 4. 영상 중간 가로 사진 추가 (선택 · 최대 6장)
                             </span>
-                            <span id="dirPhotoCountBadge" style="font-size:10.5px;font-weight:800;color:#a8a29e;">0/6장 (미등록 시 기본 배경)</span>
+                            <span id="dirPhotoCountBadge" style="font-size:10.5px;font-weight:800;color:#a8a29e;">0/6장 확정 (미등록 시 기본 배경)</span>
                         </div>
                         <p style="margin:0;font-size:11px;color:#b8aa9d;line-height:1.45;word-break:keep-all;">
-                            원하시는 구간에만 <strong>가로 사진(너비 &gt; 높이)</strong>을 넣으세요. 넣지 않은 구간은 <strong>따뜻한 기본 배경</strong>으로 부드럽게 흐르며 글자 밀림이 없습니다.
+                            원하시는 구간에만 <strong>가로 사진(너비 &gt; 높이)</strong>을 넣으세요. 업로드가 <strong>확정된 사진만</strong> 링크에 반영되며, 실패한 사진은 빨간 경고로 즉시 알려드립니다.
                         </p>
                         <div id="dirPhotoErr" class="hidden" style="padding:7px 10px;border-radius:9px;background:rgba(159,18,57,0.35);border:1px solid rgba(244,63,94,0.5);font-size:11px;color:#fecdd3;font-weight:700;"></div>
                         <div id="dirPhotoGrid" class="dir-photo-grid"></div>
+                        <button id="toggleUrlInputsBtn" type="button" class="url-toggle-btn">
+                            🔗 고급 설정: 사진 주소(URL) 직접 입력 열기 ▾
+                        </button>
                     </div>
 
                     <div>
                         <label for="dirBandInput" style="display:block;font-size:12px;font-weight:800;color:#f3d29b;margin-bottom:6px;">
-                            5. 우리 도장 개인성장밴드 주소 (선택 · 자동 임시저장)
+                            5. 우리 도장 개인성장밴드 주소 (선택 · 전 월호 자동 유지)
                         </label>
                         <input id="dirBandInput" type="url" class="inp-box" style="font-size:13px;font-weight:500;"
                                placeholder="https://band.us/... (비워두면 버튼 숨김)">
@@ -608,7 +721,7 @@
 
                     <div class="dir-section-box">
                         <span style="font-size:12px;font-weight:800;color:#f3d29b;">
-                            6. 학부모 타임캡슐 &amp; 감사 한 줄 답장 받을 곳 (선택 · 도장별 저장)
+                            6. 학부모 타임캡슐 &amp; 감사 한 줄 답장 받을 곳 (선택 · 전 월호 자동 유지)
                         </span>
                         <p style="margin:0;font-size:11px;color:#b8aa9d;line-height:1.45;word-break:keep-all;">
                             휴대폰 번호나 오픈채팅 주소를 입력하시면, 학부모님이 작성한 <strong>감사 한 줄 답장</strong>과 <strong>2037 타임캡슐</strong>이 관장님께 실제로 바로 전송됩니다.
@@ -637,8 +750,12 @@
                             💡 직접 바꾼 썸네일 사진은 위 <strong>노란색 카톡 카드 버튼</strong>으로 보내야 말풍선 그림으로 뜹니다.
                         </div>
                         <div id="kakaoShareDiag" class="hidden" style="padding:10px 12px;border-radius:12px;background:rgba(245,158,11,0.14);border:1px solid rgba(251,191,36,0.48);font-size:11.5px;color:#fde68a;line-height:1.55;word-break:keep-all;"></div>
+                        <label style="display:flex;align-items:center;justify-content:center;gap:6px;font-size:11px;color:#d6c7b4;cursor:pointer;padding:2px 0;">
+                            <input id="useShortUrlChk" type="checkbox" checked style="accent-color:#e8bc80;">
+                            <span>✂️ 링크 복사 시 짧은 주소(is.gd) 변환 사용 (끄면 공식 도메인 주소 그대로 복사)</span>
+                        </label>
                         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-                            <button id="copyParentLinkBtn" type="button" class="btn-sub">✂️ 짧은 링크 + 문구 복사</button>
+                            <button id="copyParentLinkBtn" type="button" class="btn-sub">✂️ 링크 + 문구 복사</button>
                             <button id="previewParentBtn" type="button" class="btn-sub" style="border-color:rgba(232,188,128,0.45);color:#fce7c6;">👀 학부모 화면 미리보기</button>
                         </div>
                     </div>
@@ -658,6 +775,7 @@
             <div class="warm-bottom-glow" aria-hidden="true"></div>
             <div class="film-grain" aria-hidden="true"></div>
             <div class="cinema-vignette" aria-hidden="true"></div>
+            <div id="tapPauseToast" class="tap-pause-indicator" aria-hidden="true">⏸ 일시정지</div>
 
             <!-- Broadcast Cold-Open Title Card -->
             <div id="docOpenCard" class="doc-open-card hidden">
@@ -846,15 +964,18 @@
                 </button>
             </div>
             <div id="capsuleResultStep" class="hidden" style="display:flex;flex-direction:column;gap:10px;">
+                <div class="capsule-longpress-guide">
+                    👇 카톡·아이폰에서는 아래 엽서를 <strong>꾹 눌러 [이미지 저장]</strong> 하시면 가장 빠르고 안전합니다!
+                </div>
                 <img id="capsulePreviewImg" alt="2037 타임캡슐 엽서" class="capsule-preview-img">
                 <div style="display:flex;flex-direction:column;gap:7px;">
-                    <button id="saveCapsuleBtn" type="button"
-                            style="width:100%;padding:12px;border-radius:12px;border:0;background:linear-gradient(90deg,#cf9855,#e8bc80);color:#1a120d;font-size:13px;font-weight:900;cursor:pointer;">
-                        💾 타임캡슐 엽서 폰에 저장하기
-                    </button>
                     <button id="sendCapsuleToMasterBtn" type="button"
                             style="width:100%;padding:13px;border-radius:12px;border:0;background:linear-gradient(90deg,#7c2d12,#9a3412);color:#fef3c7;font-size:13px;font-weight:900;cursor:pointer;">
-                        📲 저장된 타임캡슐 관장님께 전송하기
+                        📲 타임캡슐 엽서 관장님께 전송 / 공유하기
+                    </button>
+                    <button id="saveCapsuleBtn" type="button"
+                            style="width:100%;padding:12px;border-radius:12px;border:0;background:linear-gradient(90deg,#cf9855,#e8bc80);color:#1a120d;font-size:13px;font-weight:900;cursor:pointer;">
+                        💾 엽서 파일 저장 (안 되면 위 그림 꾹 누르기)
                     </button>
                     <a id="capsuleBandLink" href="#" target="_blank" rel="noopener noreferrer" class="hidden"
                        style="display:flex;align-items:center;justify-content:center;gap:5px;width:100%;padding:11px;border-radius:12px;background:#157347;color:#fff;font-size:12.5px;font-weight:900;text-decoration:none;">
@@ -926,10 +1047,15 @@
             var A = window.__BH_APP__;
             var SHEET_ID = "14j0m3A2uq1oWAc9JYrzg5mlPLrxjh2lJXZk1USrGBFU";
             var SHEET_NAME = "시트1";
-            var CACHE_KEY_SHEET = "bh_dawn_sheet_cache_v17";
+            var CACHE_KEY_SHEET = "bh_dawn_sheet_cache_v18";
             var SHEET_CACHE_TTL_MS = 10 * 60 * 1000;
-            var CACHE_PREFIX_FORM = "bh_dawn_form_v11_";
-            var CACHE_LAST_CODE = "bh_dawn_last_code_v11";
+
+            // [V18 완치 1] 2단 분리 저장소: 영구 도장 프로필(전 월호 공용) vs 월간 캠페인 사진(매달 완전 격리)
+            var CACHE_PREFIX_PROFILE = "bh_dir_profile_v1_";
+            var CACHE_PREFIX_CAMP = "bh_camp_" + A.campaignId + "_";
+            var CACHE_LEGACY_FORM = "bh_dawn_form_v11_";
+            var CACHE_LAST_CODE = "bh_dawn_last_code_v18";
+            var CACHE_SHORT_MAP = "bh_short_url_cache_v1";
 
             function ensureKakaoInit() {
                 if (A.kakaoJsKey && window.Kakao && !window.Kakao.isInitialized()) {
@@ -947,7 +1073,7 @@
                 el.textContent = msg;
                 el.classList.add("on");
                 clearTimeout(toast._t);
-                toast._t = setTimeout(function () { el.classList.remove("on"); }, 2900);
+                toast._t = setTimeout(function () { el.classList.remove("on"); }, 3100);
             }
 
             // 1. GOOGLE SHEETS LIVE SYNC (A~E열: 인증코드, 도장명, 관장명, 사용상태, 만료일)
@@ -1064,7 +1190,7 @@
                     });
             }
 
-            window.__bhV17SheetCb = function (resp) {
+            window.__bhV18SheetCb = function (resp) {
                 try {
                     if (!resp || !resp.table || !resp.table.rows) { loadSheetCsvFallback(); return; }
                     var out = [];
@@ -1093,7 +1219,7 @@
                 sc.id = "bhSheetJsonp";
                 sc.async = true;
                 sc.src = "https://" + "docs.google.com/spreadsheets/d/" + SHEET_ID +
-                         "/gviz/tq?tqx=responseHandler:__bhV17SheetCb&sheet=" + encodeURIComponent(SHEET_NAME) + "&_=" + Date.now();
+                         "/gviz/tq?tqx=responseHandler:__bhV18SheetCb&sheet=" + encodeURIComponent(SHEET_NAME) + "&_=" + Date.now();
                 sc.onerror = loadSheetCsvFallback;
                 document.head.appendChild(sc);
 
@@ -1272,7 +1398,7 @@
                 return { html: out.join(""), lineCount: step };
             }
 
-            // 3. ALL-DIRECTOR UNIVERSAL 2027.01 LETTER (기혼·미혼 공용 원문)
+            // 3. ALL-DIRECTOR UNIVERSAL 2027.01 LETTER
             var CUES = [
                 { lbl: "어느 새벽의 사진첩", mood: "mood-dawn1", art: "album", lvl: 0, txt: "유난히 잠이 오지 않아 뒤척이던 어느 새벽,\n문득 우리 {{DOJANG}} 아이들의 예전 모습이 담긴\n사진첩을 펼쳐보았습니다." },
                 { lbl: "어느 새벽의 사진첩", mood: "mood-dawn1", art: "album", lvl: 0, txt: "작고 앳되었던 얼굴….\n한없이 해맑았던 웃음….\n처음 흰 띠를 매고 어색하게 서 있던 모습….\n어느새 훌쩍 자라버린 아이들의 어린 시절을\n한 장 한 장 들여다보았습니다." },
@@ -1509,13 +1635,22 @@
             }
 
             function showEndCard() {
-                document.getElementById("endCard").classList.remove("hidden");
+                var endEl = document.getElementById("endCard");
+                var wasHidden = endEl.classList.contains("hidden");
+                endEl.classList.remove("hidden");
+                var storyEl = document.getElementById("storyArea");
+                if (storyEl) storyEl.classList.add("ending-active");
                 var bl = document.getElementById("endBandLink");
                 if (A.bandUrl) {
                     bl.href = A.bandUrl;
                     document.getElementById("endBandText").textContent = A.dojang + " 개인성장밴드 입장하기";
                     bl.classList.remove("hidden");
                 } else { bl.classList.add("hidden"); }
+                if (wasHidden && storyEl) {
+                    setTimeout(function () {
+                        try { storyEl.scrollTo({ top: storyEl.scrollHeight, behavior: "smooth" }); } catch (e) {}
+                    }, 120);
+                }
             }
 
             function syncRatio(r, cur, tot) {
@@ -1541,6 +1676,8 @@
                 bgmStartMs = performance.now() - bgmElapsed * 1000;
                 if (targetIdx < CUES.length - 1) {
                     document.getElementById("endCard").classList.add("hidden");
+                    var stEl = document.getElementById("storyArea");
+                    if (stEl) stEl.classList.remove("ending-active");
                 }
                 syncRatio(bgmElapsed / BGM_DUR, bgmElapsed, BGM_DUR);
             }
@@ -1556,6 +1693,8 @@
                 var tok = playToken;
                 curCue = -1; lastPhotoSrc = ""; isPaused = false; bgmElapsed = 0;
                 document.getElementById("endCard").classList.add("hidden");
+                var stEl = document.getElementById("storyArea");
+                if (stEl) stEl.classList.remove("ending-active");
                 showCue(0);
                 bgmStartMs = performance.now();
                 syncHud();
@@ -1666,7 +1805,19 @@
             document.getElementById("envTrigger").addEventListener("click", openEnv);
             document.getElementById("openEnvBtn").addEventListener("click", openEnv);
 
-            document.getElementById("ppBtn").addEventListener("click", function () {
+            // [V19 모바일 4] 플레이어 화면 중앙 탭 일시정지/재생 토글 + 시각 피드백
+            function flashTapPauseIndicator(label) {
+                var el = document.getElementById("tapPauseToast");
+                if (!el) return;
+                el.textContent = label;
+                el.classList.add("show");
+                clearTimeout(flashTapPauseIndicator._t);
+                flashTapPauseIndicator._t = setTimeout(function () {
+                    el.classList.remove("show");
+                }, 850);
+            }
+
+            function togglePlayPause(showOverlay) {
                 isPaused = !isPaused;
                 if (!isPaused) {
                     bgmStartMs = performance.now() - bgmElapsed * 1000;
@@ -1675,6 +1826,21 @@
                     stopBgm();
                 }
                 syncHud();
+                if (showOverlay) {
+                    flashTapPauseIndicator(isPaused ? "⏸ 일시정지됨 (화면을 누르면 계속)" : "▶ 계속 재생");
+                }
+            }
+
+            document.getElementById("ppBtn").addEventListener("click", function () {
+                togglePlayPause(false);
+            });
+            document.getElementById("storyArea").addEventListener("click", function (e) {
+                if (e.target.closest("#endCard") || e.target.closest("button") || e.target.closest("a") || e.target.closest("input")) {
+                    return;
+                }
+                var endVisible = !document.getElementById("endCard").classList.contains("hidden");
+                if (endVisible) return;
+                togglePlayPause(true);
             });
             document.getElementById("progSlider").addEventListener("input", function () {
                 var r = Number(this.value) / 1000;
@@ -1870,8 +2036,23 @@
             });
 
             document.getElementById("saveCapsuleBtn").addEventListener("click", function () {
+                if (!lastCapsuleDataUrl) return;
+                var ua = navigator.userAgent || "";
+                var isKakaoOrIos = /KAKAOTALK|iPad|iPhone|iPod/i.test(ua);
+                var file = dataUrlToFile(lastCapsuleDataUrl, "2037_타임캡슐_" + (lastCapsuleChild || "우리아이") + ".png");
+                if (isKakaoOrIos && file && navigator.canShare && navigator.canShare({ files: [file] })) {
+                    navigator.share({
+                        title: "2037 우리 아이 타임캡슐 엽서",
+                        files: [file]
+                    }).catch(function () {
+                        toast("👇 위 타임캡슐 엽서 이미지를 꾹 눌러 [사진에 저장] 해주세요!");
+                    });
+                    return;
+                }
                 downloadCapsulePng();
-                toast("💾 타임캡슐 엽서가 저장되었습니다!");
+                toast(isKakaoOrIos
+                    ? "👇 저장이 안 뜨면 위 엽서 이미지를 꾹 눌러 [이미지 저장] 해주세요!"
+                    : "💾 타임캡슐 엽서가 저장되었습니다!");
             });
 
             document.getElementById("sendCapsuleToMasterBtn").addEventListener("click", function () {
@@ -1956,7 +2137,7 @@
                 }
             });
 
-            // 6. DIRECTOR PORTAL LOGIC (도장별 100% 격리 + 평문마스터 비밀번호 통합 검증 + 초단축 링크)
+            // 6. DIRECTOR PORTAL LOGIC (V18 2단 저장소 격리 + Fail-Closed + 유령 미리보기 차단 + sv=2 서명)
             var activeMember = null;
             var DIR_SLOTS = [
                 { key: "album",   title: "1구간 · 예전 사진첩",     desc: "어린 시절 사진·미안함과 고마움" },
@@ -1966,7 +2147,7 @@
                 { key: "future",  title: "5구간 · 5년·10년 후",     desc: "먼 훗날 기록을 펼쳐보는 구간" },
                 { key: "sunrise", title: "6구간 · 성장밴드·서명",   desc: "2027년 1월 마지막 서명 구간" }
             ];
-            var dirCustomThumb = { preview: "", shareUrl: "" };
+            var dirCustomThumb = { preview: "", shareUrl: "", status: "idle", errMsg: "" };
             var dirCustomPhotos = {};
             var pendingUploads = 0;
 
@@ -1976,24 +2157,43 @@
                 document.getElementById("simQuickUnlockBtn").classList.remove("hidden");
             }
 
+            // [V18 완치 3] 실패한 사진(유령 미리보기) 존재 여부 검사
+            function countFailedUploads() {
+                var cnt = 0;
+                if (A.allowDirThumb && dirCustomThumb.status === "error") cnt++;
+                if (A.allowDirPhotos) {
+                    for (var i = 0; i < A.photoKeys.length; i++) {
+                        var item = dirCustomPhotos[A.photoKeys[i]];
+                        if (item && item.status === "error") cnt++;
+                    }
+                }
+                return cnt;
+            }
+
             function syncUploadLockUi() {
                 var shareBtn = document.getElementById("shareKakaoNowBtn");
                 var copyBtn = document.getElementById("copyParentLinkBtn");
+                var failCnt = countFailedUploads();
                 if (pendingUploads > 0) {
                     shareBtn.disabled = true;
                     copyBtn.disabled = true;
                     shareBtn.textContent = "⏳ 사진 업로드 중... 잠시만 기다려 주세요 (" + pendingUploads + "장)";
                     copyBtn.textContent = "⏳ 업로드 대기 중";
+                } else if (failCnt > 0) {
+                    shareBtn.disabled = false;
+                    copyBtn.disabled = false;
+                    shareBtn.textContent = "⚠️ 업로드 실패 사진(" + failCnt + "장) 확인 후 발송";
+                    copyBtn.textContent = "⚠️ 실패 사진 확인 필요";
                 } else {
                     shareBtn.disabled = false;
                     copyBtn.disabled = false;
                     shareBtn.textContent = "💬 카카오톡 예쁜 카드로 바로 보내기 (맞춤 썸네일)";
-                    copyBtn.textContent = "✂️ 짧은 링크 + 문구 복사";
+                    copyBtn.textContent = "✂️ 링크 + 문구 복사";
                 }
             }
 
             function resetDirFormState() {
-                dirCustomThumb = { preview: "", shareUrl: "" };
+                dirCustomThumb = { preview: "", shareUrl: "", status: "idle", errMsg: "" };
                 dirCustomPhotos = {};
                 document.getElementById("dirMasterInput").value = "";
                 document.getElementById("dirBandInput").value = "";
@@ -2005,36 +2205,72 @@
                 document.getElementById("dirPhotoErr").classList.add("hidden");
             }
 
+            // [V18 완치 1] 영구 도장 프로필(전 월호 공용) + 월간 캠페인 사진(매달 완전 격리) 분리 로드
             function loadDirFormForCode(code, rec) {
                 resetDirFormState();
                 var loadedMaster = "";
+                var profileObj = null;
+                var campObj = null;
                 try {
-                    var raw = localStorage.getItem(CACHE_PREFIX_FORM + code);
-                    if (raw) {
-                        var saved = JSON.parse(raw);
-                        if (saved && typeof saved === "object") {
-                            if (saved.master) loadedMaster = String(saved.master).trim();
-                            if (saved.band) document.getElementById("dirBandInput").value = saved.band;
-                            if (saved.phone) document.getElementById("dirPhoneInput").value = saved.phone;
-                            if (saved.chat) document.getElementById("dirChatInput").value = saved.chat;
-                            if (saved.thumbUrl) {
-                                dirCustomThumb = { preview: saved.thumbUrl, shareUrl: saved.thumbUrl };
-                                document.getElementById("dirThumbUrlInput").value = saved.thumbUrl;
-                            }
-                            if (saved.photos && typeof saved.photos === "object") {
-                                for (var sk in saved.photos) {
-                                    if (saved.photos[sk]) {
-                                        dirCustomPhotos[sk] = { preview: saved.photos[sk], shareUrl: saved.photos[sk] };
-                                    }
+                    var pRaw = localStorage.getItem(CACHE_PREFIX_PROFILE + code);
+                    if (pRaw) profileObj = JSON.parse(pRaw);
+                } catch (e) {}
+                try {
+                    var cRaw = localStorage.getItem(CACHE_PREFIX_CAMP + code);
+                    if (cRaw) campObj = JSON.parse(cRaw);
+                } catch (e) {}
+
+                // 구버전(V11~V17) 1회 안전 마이그레이션 (사진은 2027-01 캠페인에만 이관하여 2월호 오염 원천 차단)
+                if (!profileObj || (!campObj && A.campaignId === "2027-01")) {
+                    try {
+                        var legRaw = localStorage.getItem(CACHE_LEGACY_FORM + code);
+                        if (legRaw) {
+                            var leg = JSON.parse(legRaw);
+                            if (leg && typeof leg === "object") {
+                                if (!profileObj) {
+                                    profileObj = {
+                                        master: leg.master || "",
+                                        band: leg.band || "",
+                                        phone: leg.phone || "",
+                                        chat: leg.chat || ""
+                                    };
+                                }
+                                if (!campObj && A.campaignId === "2027-01") {
+                                    campObj = {
+                                        thumbUrl: leg.thumbUrl || "",
+                                        photos: leg.photos || {}
+                                    };
                                 }
                             }
                         }
+                    } catch (e) {}
+                }
+
+                if (profileObj && typeof profileObj === "object") {
+                    if (profileObj.master) loadedMaster = String(profileObj.master).trim();
+                    if (profileObj.band) document.getElementById("dirBandInput").value = profileObj.band;
+                    if (profileObj.phone) document.getElementById("dirPhoneInput").value = profileObj.phone;
+                    if (profileObj.chat) document.getElementById("dirChatInput").value = profileObj.chat;
+                }
+
+                if (campObj && typeof campObj === "object") {
+                    if (campObj.thumbUrl) {
+                        dirCustomThumb = { preview: campObj.thumbUrl, shareUrl: campObj.thumbUrl, status: "ok", errMsg: "" };
+                        document.getElementById("dirThumbUrlInput").value = campObj.thumbUrl;
                     }
-                } catch (e) {}
+                    if (campObj.photos && typeof campObj.photos === "object") {
+                        for (var sk in campObj.photos) {
+                            if (campObj.photos[sk]) {
+                                dirCustomPhotos[sk] = { preview: campObj.photos[sk], shareUrl: campObj.photos[sk], status: "ok", errMsg: "" };
+                            }
+                        }
+                    }
+                }
 
                 document.getElementById("dirMasterInput").value = loadedMaster || (rec && rec.master ? rec.master : "");
                 syncThumbUi();
                 renderDirPhotoGrid();
+                syncUploadLockUi();
             }
 
             function processDirLandscape(file, targetW, targetH, quality, onOk, onErr) {
@@ -2092,8 +2328,8 @@
                     settled = true;
                     if (timerId) clearTimeout(timerId);
                     pendingUploads = Math.max(0, pendingUploads - 1);
-                    syncUploadLockUi();
                     onDone(url, ok, reason);
+                    syncUploadLockUi();
                 }
 
                 fetch("https://api.imgbb.com/1/upload?key=" + encodeURIComponent(A.imgbbKey), {
@@ -2112,22 +2348,30 @@
                 });
             }
 
+            // [V18 완치 1] 2단 분리 저장: 프로필과 월간 사진을 각각 독립 키에 저장
             function saveDirForm() {
                 if (!activeMember || !activeMember.code) return;
                 try {
-                    var photoUrlMap = {};
-                    for (var i = 0; i < A.photoKeys.length; i++) {
-                        var k = A.photoKeys[i];
-                        if (dirCustomPhotos[k] && dirCustomPhotos[k].shareUrl) photoUrlMap[k] = dirCustomPhotos[k].shareUrl;
-                    }
                     localStorage.setItem(CACHE_LAST_CODE, activeMember.code);
-                    localStorage.setItem(CACHE_PREFIX_FORM + activeMember.code, JSON.stringify({
+                    localStorage.setItem(CACHE_PREFIX_PROFILE + activeMember.code, JSON.stringify({
                         code: activeMember.code,
                         master: document.getElementById("dirMasterInput").value.trim(),
                         band: document.getElementById("dirBandInput").value.trim(),
                         phone: document.getElementById("dirPhoneInput").value.trim(),
-                        chat: document.getElementById("dirChatInput").value.trim(),
-                        thumbUrl: dirCustomThumb.shareUrl || "",
+                        chat: document.getElementById("dirChatInput").value.trim()
+                    }));
+
+                    var photoUrlMap = {};
+                    for (var i = 0; i < A.photoKeys.length; i++) {
+                        var k = A.photoKeys[i];
+                        var item = dirCustomPhotos[k];
+                        if (item && item.status === "ok" && item.shareUrl) {
+                            photoUrlMap[k] = item.shareUrl;
+                        }
+                    }
+                    localStorage.setItem(CACHE_PREFIX_CAMP + activeMember.code, JSON.stringify({
+                        campaignId: A.campaignId,
+                        thumbUrl: (dirCustomThumb.status === "ok" && dirCustomThumb.shareUrl) ? dirCustomThumb.shareUrl : "",
                         photos: photoUrlMap
                     }));
                 } catch (e) {}
@@ -2138,41 +2382,83 @@
                 var ph = document.getElementById("dirThumbPlaceholder");
                 var clr = document.getElementById("dirClearThumbBtn");
                 var st = document.getElementById("dirThumbStatus");
+                var ov = document.getElementById("dirThumbOverlay");
                 var src = dirCustomThumb.preview || dirCustomThumb.shareUrl;
+
                 if (src) {
                     img.src = src; img.classList.remove("hidden"); ph.classList.add("hidden"); clr.classList.remove("hidden");
-                    st.textContent = dirCustomThumb.shareUrl
-                        ? "✅ 링크 공유용 대표 썸네일 적용 완료"
-                        : "👀 미리보기 적용됨 (이미지 업로드 완료 대기 중)";
-                    st.style.color = dirCustomThumb.shareUrl ? "#6ee7b7" : "#fcd34d";
+                    if (dirCustomThumb.status === "uploading") {
+                        ov.className = "slot-overlay-badge uploading";
+                        ov.textContent = "⏳ 대표 썸네일 업로드 중...";
+                        st.textContent = "⏳ 클라우드 업로드 진행 중 (완료 후 발송 가능)";
+                        st.style.color = "#fcd34d";
+                    } else if (dirCustomThumb.status === "error") {
+                        ov.className = "slot-overlay-badge failed";
+                        ov.textContent = "⚠️ 업로드 실패 · 눌러서 재선택";
+                        st.textContent = "❌ 업로드 실패! 이 상태로 발송하면 대표 사진이 빠집니다. 다시 선택하거나 삭제해 주세요.";
+                        st.style.color = "#fda4af";
+                    } else if (dirCustomThumb.shareUrl) {
+                        ov.className = "slot-overlay-badge hidden";
+                        st.textContent = "✅ 링크 공유용 대표 썸네일 업로드 확정 완료";
+                        st.style.color = "#6ee7b7";
+                    } else {
+                        ov.className = "slot-overlay-badge hidden";
+                        st.textContent = "👀 미리보기 적용됨 (API 키 미설정)";
+                        st.style.color = "#fcd34d";
+                    }
                 } else {
                     img.classList.add("hidden"); ph.classList.remove("hidden"); clr.classList.add("hidden");
+                    ov.className = "slot-overlay-badge hidden";
                     st.textContent = "기본 썸네일 사용 중"; st.style.color = "#94a3b8";
                 }
             }
 
+            // [V18 완치 3] 확정된 사진(shareUrl + status==='ok')만 카운트 & 실패 슬롯 빨간 배지 표시
             function renderDirPhotoGrid() {
                 var grid = document.getElementById("dirPhotoGrid");
-                var cnt = 0;
+                var confirmedCnt = 0;
+                var failedCnt = 0;
+                var uploadingCnt = 0;
                 for (var i = 0; i < DIR_SLOTS.length; i++) {
                     var item = dirCustomPhotos[DIR_SLOTS[i].key];
-                    if (item && (item.preview || item.shareUrl)) cnt++;
+                    if (!item) continue;
+                    if (item.status === "ok" && item.shareUrl) confirmedCnt++;
+                    else if (item.status === "error") failedCnt++;
+                    else if (item.status === "uploading") uploadingCnt++;
                 }
                 var badge = document.getElementById("dirPhotoCountBadge");
-                badge.textContent = cnt > 0 ? ("✅ " + cnt + "/6장 등록됨") : "0/6장 (미등록 시 기본 배경)";
-                badge.style.color = cnt > 0 ? "#6ee7b7" : "#a8a29e";
+                if (failedCnt > 0) {
+                    badge.textContent = "✅ " + confirmedCnt + "/6장 확정 · ⚠️ " + failedCnt + "장 업로드 실패";
+                    badge.style.color = "#fda4af";
+                } else if (uploadingCnt > 0) {
+                    badge.textContent = "⏳ 업로드 중(" + uploadingCnt + "장) · 확정 " + confirmedCnt + "/6장";
+                    badge.style.color = "#fcd34d";
+                } else if (confirmedCnt > 0) {
+                    badge.textContent = "✅ " + confirmedCnt + "/6장 업로드 확정됨";
+                    badge.style.color = "#6ee7b7";
+                } else {
+                    badge.textContent = "0/6장 확정 (미등록 시 기본 배경)";
+                    badge.style.color = "#a8a29e";
+                }
 
                 grid.innerHTML = DIR_SLOTS.map(function (s) {
-                    var cur = dirCustomPhotos[s.key] || { preview: "", shareUrl: "" };
+                    var cur = dirCustomPhotos[s.key] || { preview: "", shareUrl: "", status: "idle" };
                     var imgSrc = cur.preview || cur.shareUrl;
-                    return '<div class="dir-slot-card ' + (imgSrc ? 'filled' : '') + '">' +
+                    var cardCls = cur.status === "error" ? "failed" : (cur.status === "uploading" ? "uploading" : (cur.status === "ok" && cur.shareUrl ? "filled" : ""));
+                    var ovHtml = "";
+                    if (cur.status === "uploading") {
+                        ovHtml = '<div class="slot-overlay-badge uploading">⏳ 업로드 중...</div>';
+                    } else if (cur.status === "error") {
+                        ovHtml = '<div class="slot-overlay-badge failed">⚠️ 업로드 실패<br>눌러서 재선택</div>';
+                    }
+                    return '<div class="dir-slot-card ' + cardCls + '">' +
                         '<div style="display:flex;align-items:center;justify-content:space-between;gap:4px;">' +
-                            '<span style="font-size:10.5px;font-weight:800;color:' + (imgSrc ? '#f7deb3' : '#e2d5c5') + ';white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + s.title + '</span>' +
-                            (imgSrc ? '<button type="button" data-del-k="' + s.key + '" class="dir-del-p dir-mini-btn" style="background:rgba(159,18,57,0.7);color:#ffe4e6;">삭제</button>' : '') +
+                            '<span style="font-size:10.5px;font-weight:800;color:' + (cur.status === "error" ? '#fda4af' : (cur.shareUrl ? '#6ee7b7' : '#e2d5c5')) + ';white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + s.title + '</span>' +
+                            (imgSrc ? '<button type="button" data-del-k="' + s.key + '" class="dir-del-p dir-mini-btn" style="background:rgba(159,18,57,0.75);color:#ffe4e6;">삭제</button>' : '') +
                         '</div>' +
                         '<label class="dir-slot-preview">' +
                             (imgSrc
-                                ? '<img src="' + imgSrc + '" alt="' + s.title + '">'
+                                ? '<img src="' + imgSrc + '" alt="' + s.title + '">' + ovHtml
                                 : '<div style="padding:4px;"><div style="font-size:14px;">🖼️</div><div style="font-size:9.5px;color:#b8aa9d;font-weight:700;">가로 사진 선택</div></div>') +
                             '<input type="file" accept="image/*" data-file-k="' + s.key + '" class="dir-file-p hidden">' +
                         '</label>' +
@@ -2190,27 +2476,31 @@
                         errEl.classList.add("hidden");
                         processDirLandscape(f, 960, 540, 0.78, function (dataUrl) {
                             var ownerCode = activeMember ? activeMember.code : "";
-                            dirCustomPhotos[k] = { preview: dataUrl, shareUrl: "" };
-                            renderDirPhotoGrid();
                             if (A.imgbbKey) {
+                                dirCustomPhotos[k] = { preview: dataUrl, shareUrl: "", status: "uploading", errMsg: "" };
+                                renderDirPhotoGrid();
                                 toast("☁️ 가로 사진 업로드 중... (완료 전 발송 자동 잠금)");
                                 uploadToImgBB(dataUrl, function (url, ok, reason) {
                                     if (!activeMember || activeMember.code !== ownerCode) return;
+                                    if (!dirCustomPhotos[k]) return;
                                     if (ok && url) {
-                                        if (!dirCustomPhotos[k]) return;
-                                        dirCustomPhotos[k].shareUrl = url;
+                                        dirCustomPhotos[k] = { preview: dataUrl, shareUrl: url, status: "ok", errMsg: "" };
                                         saveDirForm(); renderDirPhotoGrid();
-                                        toast("✅ 가로 사진 업로드 완료! 링크에 자동 포함됩니다.");
+                                        toast("✅ 가로 사진 업로드 확정 완료! 링크에 자동 포함됩니다.");
                                     } else {
                                         var msg = reason === "TIMEOUT"
-                                            ? "⚠️ 사진 업로드 시간 초과(12초) — 네트워크 확인 후 다시 선택해 주세요."
-                                            : "⚠️ 사진 업로드 실패 — 다시 선택하거나 이미지 주소를 입력해 주세요.";
+                                            ? "⚠️ 사진 업로드 시간 초과(12초) — 빨간 슬롯을 다시 눌러 재시도해 주세요."
+                                            : "⚠️ 사진 업로드 실패 — 네트워크 확인 후 빨간 슬롯을 다시 선택해 주세요.";
+                                        dirCustomPhotos[k] = { preview: dataUrl, shareUrl: "", status: "error", errMsg: msg };
                                         errEl.textContent = msg; errEl.classList.remove("hidden");
+                                        renderDirPhotoGrid();
                                         toast(msg);
                                     }
                                 });
                             } else {
-                                toast("✅ 가로 사진이 적용되었습니다! (미리보기 확인 가능)");
+                                dirCustomPhotos[k] = { preview: dataUrl, shareUrl: "", status: "error", errMsg: "API 키 없음" };
+                                renderDirPhotoGrid();
+                                toast("⚠️ 이미지 업로드 키가 없어 미리보기만 가능합니다.");
                             }
                         }, function (msg) {
                             errEl.textContent = msg; errEl.classList.remove("hidden");
@@ -2225,12 +2515,11 @@
                         var k = this.getAttribute("data-url-k");
                         var u = A.sanitizeUrl(this.value);
                         if (u) {
-                            dirCustomPhotos[k] = { preview: u, shareUrl: u };
-                        } else if (dirCustomPhotos[k]) {
-                            dirCustomPhotos[k].shareUrl = "";
-                            if (!dirCustomPhotos[k].preview || dirCustomPhotos[k].preview.indexOf("http") === 0) dirCustomPhotos[k].preview = "";
+                            dirCustomPhotos[k] = { preview: u, shareUrl: u, status: "ok", errMsg: "" };
+                        } else {
+                            delete dirCustomPhotos[k];
                         }
-                        saveDirForm(); renderDirPhotoGrid();
+                        saveDirForm(); renderDirPhotoGrid(); syncUploadLockUi();
                     });
                 }
 
@@ -2239,7 +2528,7 @@
                     dBtns[di].addEventListener("click", function () {
                         var k = this.getAttribute("data-del-k");
                         delete dirCustomPhotos[k];
-                        saveDirForm(); renderDirPhotoGrid();
+                        saveDirForm(); renderDirPhotoGrid(); syncUploadLockUi();
                         toast("사진이 삭제되어 기본 배경으로 재생됩니다.");
                     });
                 }
@@ -2252,27 +2541,31 @@
                 errEl.classList.add("hidden");
                 processDirLandscape(f, 1200, 630, 0.84, function (dataUrl) {
                     var ownerCode = activeMember ? activeMember.code : "";
-                    dirCustomThumb = { preview: dataUrl, shareUrl: "" };
-                    syncThumbUi();
                     if (A.imgbbKey) {
+                        dirCustomThumb = { preview: dataUrl, shareUrl: "", status: "uploading", errMsg: "" };
+                        syncThumbUi();
                         toast("☁️ 대표 썸네일 업로드 중... (완료 전 발송 자동 잠금)");
                         uploadToImgBB(dataUrl, function (url, ok, reason) {
                             if (!activeMember || activeMember.code !== ownerCode) return;
                             if (ok && url) {
-                                dirCustomThumb.shareUrl = url;
+                                dirCustomThumb = { preview: dataUrl, shareUrl: url, status: "ok", errMsg: "" };
                                 document.getElementById("dirThumbUrlInput").value = url;
                                 saveDirForm(); syncThumbUi();
-                                toast("✅ 대표 썸네일 업로드 완료! 링크에 자동 반영됩니다.");
+                                toast("✅ 대표 썸네일 업로드 확정 완료!");
                             } else {
                                 var msg = reason === "TIMEOUT"
-                                    ? "⚠️ 썸네일 업로드 시간 초과(12초) — 다시 시도해 주세요."
-                                    : "⚠️ 썸네일 업로드 실패 — 다시 선택해 주세요.";
+                                    ? "⚠️ 썸네일 업로드 시간 초과(12초) — 다시 선택해 주세요."
+                                    : "⚠️ 썸네일 업로드 실패 — 다시 선택하거나 삭제해 주세요.";
+                                dirCustomThumb = { preview: dataUrl, shareUrl: "", status: "error", errMsg: msg };
                                 errEl.textContent = msg; errEl.classList.remove("hidden");
+                                syncThumbUi();
                                 toast(msg);
                             }
                         });
                     } else {
-                        toast("✅ 대표 썸네일이 적용되었습니다! (미리보기 확인 가능)");
+                        dirCustomThumb = { preview: dataUrl, shareUrl: "", status: "error", errMsg: "API 키 없음" };
+                        syncThumbUi();
+                        toast("⚠️ 이미지 업로드 키가 없어 미리보기만 가능합니다.");
                     }
                 }, function (msg) {
                     errEl.textContent = msg; errEl.classList.remove("hidden");
@@ -2282,20 +2575,34 @@
 
             document.getElementById("dirThumbUrlInput").addEventListener("change", function () {
                 var u = A.sanitizeUrl(this.value);
-                dirCustomThumb = u ? { preview: u, shareUrl: u } : { preview: "", shareUrl: "" };
-                saveDirForm(); syncThumbUi();
+                dirCustomThumb = u ? { preview: u, shareUrl: u, status: "ok", errMsg: "" } : { preview: "", shareUrl: "", status: "idle", errMsg: "" };
+                saveDirForm(); syncThumbUi(); syncUploadLockUi();
             });
 
             document.getElementById("dirClearThumbBtn").addEventListener("click", function () {
-                dirCustomThumb = { preview: "", shareUrl: "" };
+                dirCustomThumb = { preview: "", shareUrl: "", status: "idle", errMsg: "" };
                 document.getElementById("dirThumbFile").value = "";
                 document.getElementById("dirThumbUrlInput").value = "";
-                saveDirForm(); syncThumbUi();
+                document.getElementById("dirThumbErr").classList.add("hidden");
+                saveDirForm(); syncThumbUi(); syncUploadLockUi();
                 toast("대표 썸네일이 기본값으로 초기화되었습니다.");
             });
 
+            // [V19 모바일 3] URL 입력칸 7개 고급 설정 토글
+            var toggleUrlBtn = document.getElementById("toggleUrlInputsBtn");
+            if (toggleUrlBtn) {
+                toggleUrlBtn.addEventListener("click", function () {
+                    var box = document.getElementById("dirUnlockedBox");
+                    if (!box) return;
+                    var isOpen = box.classList.toggle("show-url-inputs");
+                    this.textContent = isOpen
+                        ? "🔗 고급 설정: 사진 주소(URL) 직접 입력 접기 ▴"
+                        : "🔗 고급 설정: 사진 주소(URL) 직접 입력 열기 ▾";
+                });
+            }
+
             try {
-                var lastCode = localStorage.getItem(CACHE_LAST_CODE);
+                var lastCode = localStorage.getItem(CACHE_LAST_CODE) || localStorage.getItem("bh_dawn_last_code_v11");
                 if (lastCode) document.getElementById("codeInput").value = lastCode;
             } catch (e) {}
             syncThumbUi();
@@ -2310,48 +2617,84 @@
                 f.classList.remove("hidden");
             }
 
-            // V15 1차 압축 URL 빌더 (단일 i= 패킹 + 시트 기본 관장명 생략)
+            // [V18 완치 4] 전 파라미터 서명(sv=2) 포함 압축 URL 빌더
             function buildParentUrl() {
                 if (!activeMember) return "";
                 var base = (window.location.protocol === "http:" || window.location.protocol === "https:") && window.location.pathname.indexOf("srcdoc") === -1
                     ? (window.location.origin + window.location.pathname)
                     : "https://bh-master.github.io/byeolha-letter27.01/";
                 var p = new URLSearchParams();
-                p.set("c", activeMember.code);
-                p.set("d", activeMember.dojang);
-                var mName = document.getElementById("dirMasterInput").value.trim();
-                if (mName && mName !== (activeMember.master || "").trim()) {
-                    p.set("m", mName);
-                }
+                var mRaw = document.getElementById("dirMasterInput").value.trim();
+                var mParam = (mRaw && mRaw !== (activeMember.master || "").trim()) ? mRaw : "";
                 var bUrl = A.sanitizeUrl(document.getElementById("dirBandInput").value);
-                if (bUrl) p.set("b", bUrl);
                 var phNum = document.getElementById("dirPhoneInput").value.replace(/[^0-9]/g, "").slice(0, 13);
-                if (phNum) p.set("ph", phNum);
                 var chUrl = A.sanitizeUrl(document.getElementById("dirChatInput").value);
-                if (chUrl) p.set("ch", chUrl);
 
                 var imgSlots = [
-                    (A.allowDirThumb && dirCustomThumb.shareUrl) ? A.compressImgUrl(dirCustomThumb.shareUrl) : ""
+                    (A.allowDirThumb && dirCustomThumb.status === "ok" && dirCustomThumb.shareUrl) ? A.compressImgUrl(dirCustomThumb.shareUrl) : ""
                 ];
                 if (A.allowDirPhotos) {
                     for (var i = 0; i < A.photoKeys.length; i++) {
                         var k = A.photoKeys[i];
-                        imgSlots.push((dirCustomPhotos[k] && dirCustomPhotos[k].shareUrl) ? A.compressImgUrl(dirCustomPhotos[k].shareUrl) : "");
+                        var item = dirCustomPhotos[k];
+                        imgSlots.push((item && item.status === "ok" && item.shareUrl) ? A.compressImgUrl(item.shareUrl) : "");
                     }
                 }
                 while (imgSlots.length > 0 && !imgSlots[imgSlots.length - 1]) {
                     imgSlots.pop();
                 }
-                if (imgSlots.length > 0) {
-                    p.set("i", imgSlots.join(","));
-                }
+                var packedStr = imgSlots.length > 0 ? imgSlots.join(",") : "";
 
-                p.set("sig", A.computeSig(activeMember.code, activeMember.dojang));
+                p.set("c", activeMember.code);
+                p.set("d", activeMember.dojang);
+                if (mParam) p.set("m", mParam);
+                if (bUrl) p.set("b", bUrl);
+                if (phNum) p.set("ph", phNum);
+                if (chUrl) p.set("ch", chUrl);
+                if (packedStr) p.set("i", packedStr);
+                p.set("sv", "2");
+                p.set("sig", A.computeSigV2({
+                    code: activeMember.code,
+                    dojang: activeMember.dojang,
+                    master: mParam,
+                    band: bUrl,
+                    phone: phNum,
+                    chat: chUrl,
+                    packedImgs: packedStr
+                }));
                 return base + "?" + p.toString();
             }
 
-            // V15 2차 자동 짧은 주소 변환 (is.gd JSONP, 실패 시 1차 압축 URL로 안전 폴백)
+            // [V18 완치 4] is.gd 단축 링크 로컬 캐싱 + 3.5초 안전 폴백
+            function getShortCacheMap() {
+                try {
+                    var raw = localStorage.getItem(CACHE_SHORT_MAP);
+                    var obj = raw ? JSON.parse(raw) : {};
+                    return (obj && typeof obj === "object") ? obj : {};
+                } catch (e) { return {}; }
+            }
+            function saveShortCache(longUrl, shortUrl) {
+                try {
+                    var m = getShortCacheMap();
+                    var keys = Object.keys(m);
+                    if (keys.length > 30) delete m[keys[0]];
+                    m[longUrl] = shortUrl;
+                    localStorage.setItem(CACHE_SHORT_MAP, JSON.stringify(m));
+                } catch (e) {}
+            }
+
             function shortenUrlAuto(longUrl, onDone) {
+                var useShortEl = document.getElementById("useShortUrlChk");
+                if (useShortEl && !useShortEl.checked) {
+                    onDone(longUrl, false);
+                    return;
+                }
+                var cache = getShortCacheMap();
+                if (cache[longUrl]) {
+                    onDone(cache[longUrl], true);
+                    return;
+                }
+
                 var cbName = "__bhShortCb_" + Date.now();
                 var finished = false;
                 var timer = setTimeout(function () {
@@ -2359,7 +2702,7 @@
                     finished = true;
                     try { delete window[cbName]; } catch (e) {}
                     onDone(longUrl, false);
-                }, 4000);
+                }, 3500);
 
                 window[cbName] = function (resp) {
                     if (finished) return;
@@ -2367,6 +2710,7 @@
                     clearTimeout(timer);
                     try { delete window[cbName]; } catch (e) {}
                     if (resp && resp.shorturl && /^https?:\/\//i.test(resp.shorturl)) {
+                        saveShortCache(longUrl, resp.shorturl);
                         onDone(resp.shorturl, true);
                     } else {
                         onDone(longUrl, false);
@@ -2391,7 +2735,7 @@
             }
 
             // =================================================================
-            // V17: 평문마스터 V113 100% 동일 SHA-256 해시 + 중앙 Firebase 비밀번호 실시간 조회
+            // [V18 완치 2] 평문마스터 V113 동일 SHA-256 + Fail-Closed 중앙 Firebase 검증
             // =================================================================
             function sha256Hex(rawStr) {
                 var utf8 = unescape(encodeURIComponent(String(rawStr == null ? "" : rawStr)));
@@ -2448,69 +2792,101 @@
             var cachedFbTokenExp = 0;
             function ensureFirebaseAnonToken() {
                 var fbKey = String(A.firebaseWebApiKey || "").trim();
-                if (!fbKey) return Promise.resolve("");
-                if (cachedFbIdToken && Date.now() < cachedFbTokenExp - 300000) return Promise.resolve(cachedFbIdToken);
+                if (!fbKey) return Promise.resolve({ ok: true, token: "" });
+                if (cachedFbIdToken && Date.now() < cachedFbTokenExp - 300000) {
+                    return Promise.resolve({ ok: true, token: cachedFbIdToken });
+                }
                 var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
-                var tm = ctrl ? setTimeout(function () { try { ctrl.abort(); } catch (e) {} }, 3500) : null;
+                var tm = ctrl ? setTimeout(function () { try { ctrl.abort(); } catch (e) {} }, 4000) : null;
                 return fetch("https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=" + encodeURIComponent(fbKey), {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({ returnSecureToken: true }),
                     signal: ctrl ? ctrl.signal : undefined
-                }).then(function (r) { return r && r.ok ? r.json() : null; }).then(function (d) {
+                }).then(function (r) {
                     if (tm) clearTimeout(tm);
-                    if (d && d.idToken) {
-                        cachedFbIdToken = String(d.idToken);
-                        cachedFbTokenExp = Date.now() + Math.max(600, parseInt(d.expiresIn, 10) || 3600) * 1000;
-                        return cachedFbIdToken;
-                    }
-                    return "";
+                    if (!r || !r.ok) return { ok: false, token: "" };
+                    return r.json().then(function (d) {
+                        if (d && d.idToken) {
+                            cachedFbIdToken = String(d.idToken);
+                            cachedFbTokenExp = Date.now() + Math.max(600, parseInt(d.expiresIn, 10) || 3600) * 1000;
+                            return { ok: true, token: cachedFbIdToken };
+                        }
+                        return { ok: false, token: "" };
+                    });
                 }).catch(function () {
                     if (tm) clearTimeout(tm);
-                    return "";
+                    return { ok: false, token: "" };
                 });
             }
 
-            function fetchJsonFast(url, ms) {
+            function fetchJsonStrict(url, ms) {
                 var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
-                var tm = ctrl ? setTimeout(function () { try { ctrl.abort(); } catch (e) {} }, ms || 3500) : null;
+                var tm = ctrl ? setTimeout(function () { try { ctrl.abort(); } catch (e) {} }, ms || 4200) : null;
                 return fetch(url, { cache: "no-store", signal: ctrl ? ctrl.signal : undefined })
-                    .then(function (r) { if (tm) clearTimeout(tm); return r && r.ok ? r.json() : null; })
-                    .catch(function () { if (tm) clearTimeout(tm); return null; });
+                    .then(function (r) {
+                        if (tm) clearTimeout(tm);
+                        if (!r || !r.ok) return { ok: false, status: r ? r.status : 0, data: null };
+                        return r.json().then(function (d) {
+                            return { ok: true, status: r.status, data: d };
+                        }).catch(function () {
+                            return { ok: false, status: r.status, data: null };
+                        });
+                    })
+                    .catch(function (err) {
+                        if (tm) clearTimeout(tm);
+                        return { ok: false, status: 0, data: null, reason: err && err.name === "AbortError" ? "TIMEOUT" : "NETWORK" };
+                    });
             }
 
+            // [V18 Fail-Closed] 서버 정상 응답(ok===true)이 확인되지 않으면 절대 통과시키지 않음
             function fetchGymAuthAndOverrideFromCloud(code) {
                 var base = String(A.centralFirebaseUrl || "").trim().replace(/\/+$/, "");
                 var safeCode = String(code || "").replace(/[.#$\[\]\/]/g, "_").trim().toUpperCase();
-                if (!base || !safeCode) return Promise.resolve({ auth: null, ovr: null, ok: false });
-                return ensureFirebaseAnonToken().then(function (tok) {
-                    var q = tok ? ("?auth=" + encodeURIComponent(tok)) : "";
+                if (!base || !safeCode) return Promise.resolve({ ok: false, reason: "NO_CONFIG", auth: null, ovr: null });
+
+                return ensureFirebaseAnonToken().then(function (tokRes) {
+                    if (!tokRes || !tokRes.ok) {
+                        return { ok: false, reason: "AUTH_TOKEN_FAIL", auth: null, ovr: null };
+                    }
+                    var q = tokRes.token ? ("?auth=" + encodeURIComponent(tokRes.token)) : "";
                     var authUrl = base + "/byulha_gyms/" + encodeURIComponent(safeCode) + "/auth.json" + q;
                     var profUrl = base + "/byulha_gyms/" + encodeURIComponent(safeCode) + "/profile.json" + q;
                     var ovrUrl  = base + "/byulha_hq/overrides/" + encodeURIComponent(safeCode) + ".json" + q;
+
                     return Promise.all([
-                        fetchJsonFast(authUrl, 3600),
-                        fetchJsonFast(ovrUrl, 3600)
+                        fetchJsonStrict(authUrl, 4200),
+                        fetchJsonStrict(ovrUrl, 4200)
                     ]).then(function (resArr) {
-                        var authNode = resArr[0];
-                        var ovrNode = resArr[1];
-                        if (authNode && typeof authNode === "object" && authNode.passwordHash) {
-                            return { auth: authNode, ovr: ovrNode, ok: true };
+                        var authRes = resArr[0];
+                        var ovrRes = resArr[1];
+                        if (!authRes.ok || !ovrRes.ok) {
+                            return { ok: false, reason: authRes.reason || ovrRes.reason || "HTTP_ERR", auth: null, ovr: null };
                         }
-                        return fetchJsonFast(profUrl, 2800).then(function (pfNode) {
+                        var authNode = authRes.data;
+                        var ovrNode = ovrRes.data;
+                        if (authNode && typeof authNode === "object" && authNode.passwordHash) {
+                            return { ok: true, auth: authNode, ovr: ovrNode };
+                        }
+                        return fetchJsonStrict(profUrl, 3500).then(function (pfRes) {
+                            if (!pfRes.ok) {
+                                return { ok: false, reason: pfRes.reason || "PROF_ERR", auth: null, ovr: ovrNode };
+                            }
+                            var pfNode = pfRes.data;
                             if (pfNode && typeof pfNode === "object" && pfNode.password && String(pfNode.password).trim()) {
                                 var legPwd = String(pfNode.password).trim();
                                 return {
+                                    ok: true,
                                     auth: { passwordHash: hashGymPassword(safeCode, legPwd), isCustomPassword: legPwd !== "master" },
-                                    ovr: ovrNode,
-                                    ok: true
+                                    ovr: ovrNode
                                 };
                             }
-                            return { auth: null, ovr: ovrNode, ok: true };
+                            // 서버 정상 응답 완료 + 변경된 비밀번호 기록 없음 -> 초기값 master 허용 가능
+                            return { ok: true, auth: null, ovr: ovrNode };
                         });
                     });
                 }).catch(function () {
-                    return { auth: null, ovr: null, ok: false };
+                    return { ok: false, reason: "NETWORK", auth: null, ovr: null };
                 });
             }
 
@@ -2553,7 +2929,7 @@
                     document.getElementById("dirWelcomeText").textContent = effectiveRec.dojang + (effectiveRec.master ? " (" + effectiveRec.master + " 관장님)" : "") + " 인증 완료";
                     box.classList.remove("hidden");
                     saveDirForm();
-                    toast("✅ " + effectiveRec.dojang + " 정회원 인증 완료! (전용 저장소 격리됨)");
+                    toast("✅ " + effectiveRec.dojang + " 정회원 인증 완료! (캠페인 " + A.campaignId + " 격리됨)");
                 };
 
                 if (!A.requireDirPassword) {
@@ -2570,7 +2946,14 @@
                     authBusy = false;
                     if (aBtn) { aBtn.disabled = false; aBtn.textContent = "인증"; }
 
-                    var ovr = cloudRes && cloudRes.ovr && typeof cloudRes.ovr === "object" ? cloudRes.ovr : null;
+                    // [V18 완치 2] Fail-Closed: 서버 연결 실패·지연 시 절대 master로 통과시키지 않음
+                    if (!cloudRes || !cloudRes.ok) {
+                        box.classList.add("hidden");
+                        setFeedback(false, "⚠️ 중앙 보안 서버 응답이 지연되어 비밀번호를 확인할 수 없습니다. 네트워크 상태를 확인하신 뒤 [인증] 버튼을 다시 눌러주세요.");
+                        return;
+                    }
+
+                    var ovr = cloudRes.ovr && typeof cloudRes.ovr === "object" ? cloudRes.ovr : null;
                     if (ovr && ovr.manualBlocked) {
                         box.classList.add("hidden");
                         setFeedback(false, "⛔ 본사 최고관리자에 의해 긴급 차단된 도장입니다. 별하 본부로 문의해 주세요.");
@@ -2585,7 +2968,7 @@
                     };
 
                     var masterHash = hashGymPassword(mergedRec.code, "master");
-                    var effectiveHash = (cloudRes && cloudRes.auth && cloudRes.auth.passwordHash && String(cloudRes.auth.passwordHash).length === 64)
+                    var effectiveHash = (cloudRes.auth && cloudRes.auth.passwordHash && String(cloudRes.auth.passwordHash).length === 64)
                         ? String(cloudRes.auth.passwordHash)
                         : masterHash;
                     var isCustomPwd = (effectiveHash !== masterHash);
@@ -2656,7 +3039,7 @@
                 document.getElementById("authFeedback").classList.add("hidden");
                 document.getElementById("dirWelcomeText").textContent = "별하가람합기월드 (정규화 관장님) 시뮬레이터 체험 인증 완료";
                 document.getElementById("dirUnlockedBox").classList.remove("hidden");
-                toast("🧪 관장님 성함·연락처·사진·썸네일 등록 폼이 열렸습니다!");
+                toast("🧪 V18 2단 격리 저장소 및 사진 확정 폼이 열렸습니다!");
             });
 
             function copySafe(txt, customToast) {
@@ -2676,33 +3059,44 @@
                 toast(doneMsg || "📋 카톡 안내문과 전용 링크가 복사되었습니다!");
             }
 
+            function guardBeforeDispatch() {
+                if (pendingUploads > 0) {
+                    toast("⏳ 사진 업로드가 끝난 뒤 발송/복사해 주세요.");
+                    return false;
+                }
+                var fCnt = countFailedUploads();
+                if (fCnt > 0) {
+                    toast("⚠️ 업로드에 실패한 사진이 " + fCnt + "장 있습니다! 빨간 표시된 사진을 다시 선택하거나 삭제한 뒤 발송해 주세요.");
+                    return false;
+                }
+                return true;
+            }
+
             document.getElementById("copyParentLinkBtn").addEventListener("click", function () {
-                if (pendingUploads > 0) { toast("⏳ 사진 업로드가 끝난 뒤 복사해 주세요."); return; }
-                if (!activeMember) return;
+                if (!activeMember || !guardBeforeDispatch()) return;
                 var btn = this;
                 var longUrl = buildParentUrl();
                 btn.disabled = true;
-                btn.textContent = "✂️ 짧은 주소 만드는 중...";
+                btn.textContent = "✂️ 주소 준비 중...";
                 shortenUrlAuto(longUrl, function (finalUrl, wasShortened) {
                     btn.disabled = false;
-                    btn.textContent = "✂️ 짧은 링크 + 문구 복사";
+                    syncUploadLockUi();
                     copySafe(
                         buildShareTextWithUrl(finalUrl),
                         wasShortened
                             ? "✂️ 짧은 링크(" + finalUrl + ") + 안내문이 복사되었습니다!"
-                            : "📋 압축 링크 + 안내문이 복사되었습니다!"
+                            : "📋 공식 도메인 안전 링크 + 안내문이 복사되었습니다!"
                     );
                 });
             });
 
             document.getElementById("shareKakaoNowBtn").addEventListener("click", function () {
-                if (!activeMember) return;
-                if (pendingUploads > 0) { toast("⏳ 사진 업로드가 끝난 뒤 발송해 주세요."); return; }
+                if (!activeMember || !guardBeforeDispatch()) return;
                 var diagEl = document.getElementById("kakaoShareDiag");
                 if (diagEl) diagEl.classList.add("hidden");
 
                 var url = buildParentUrl();
-                var customThumb = (A.allowDirThumb && dirCustomThumb.shareUrl) ? dirCustomThumb.shareUrl : A.defaultOgImage;
+                var customThumb = (A.allowDirThumb && dirCustomThumb.status === "ok" && dirCustomThumb.shareUrl) ? dirCustomThumb.shareUrl : A.defaultOgImage;
                 var diagReason = "";
 
                 if (!A.kakaoJsKey) {
@@ -2723,7 +3117,7 @@
                         });
                         return;
                     } catch (e) {
-                        diagReason = "⚠️ 카카오 카드 전송이 차단되었습니다. (카카오 개발자센터 → 플랫폼 키 → Default JS Key 수정 → JavaScript SDK 도메인에 https://bh-master.github.io 등록 확인 필요) 우선 짧은 링크로 공유합니다.";
+                        diagReason = "⚠️ 카카오 카드 전송이 차단되었습니다. (카카오 개발자센터 → JavaScript SDK 도메인에 https://bh-master.github.io 등록 확인 필요) 우선 링크로 공유합니다.";
                     }
                 } else {
                     diagReason = "⚠️ 카카오 키 초기화에 실패하여 일반 공유/복사로 전환했습니다.";
@@ -2752,7 +3146,7 @@
                 A.bandUrl = A.sanitizeUrl(document.getElementById("dirBandInput").value);
                 A.phone = document.getElementById("dirPhoneInput").value.replace(/[^0-9]/g, "").slice(0, 13);
                 A.chatUrl = A.sanitizeUrl(document.getElementById("dirChatInput").value);
-                A.thumbUrl = A.allowDirThumb ? (dirCustomThumb.preview || dirCustomThumb.shareUrl || "") : "";
+                A.thumbUrl = (A.allowDirThumb && dirCustomThumb.status !== "error") ? (dirCustomThumb.preview || dirCustomThumb.shareUrl || "") : "";
 
                 var previewPhotos = {};
                 var anyP = false;
@@ -2760,7 +3154,7 @@
                     for (var i = 0; i < A.photoKeys.length; i++) {
                         var k = A.photoKeys[i];
                         var item = dirCustomPhotos[k];
-                        if (item && (item.preview || item.shareUrl)) {
+                        if (item && item.status !== "error" && (item.preview || item.shareUrl)) {
                             previewPhotos[k] = item.preview || item.shareUrl;
                             anyP = true;
                         }
@@ -2812,8 +3206,8 @@
     <script>
         (function () {
             "use strict";
-            if (window.__BH_SEAL_LOCK_V17__) return;
-            Object.defineProperty(window, "__BH_SEAL_LOCK_V17__", { value: true, writable: false, configurable: false });
+            if (window.__BH_SEAL_LOCK_V19__) return;
+            Object.defineProperty(window, "__BH_SEAL_LOCK_V19__", { value: true, writable: false, configurable: false });
             var H = 18, SVG = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 392 104\" width=\"100%\" height=\"100%\" preserveAspectRatio=\"xMidYMid meet\" role=\"img\" aria-label=\"BYEOLHA\"><rect x=\"6\" y=\"6\" width=\"380\" height=\"92\" rx=\"46\" ry=\"46\" fill=\"#FFFFFF\" stroke=\"#1B5574\" stroke-width=\"11\"/><circle cx=\"54\" cy=\"52\" r=\"15.5\" fill=\"#1B5574\"/><g fill=\"#1B5574\" fill-rule=\"evenodd\"><path d=\"M86 28 H110 C118.5 28 123 32.2 123 39.5 C123 44.8 120.2 48.5 115.5 50.2 C121.2 51.8 124.5 56 124.5 62.5 C124.5 71 119.2 76 110 76 H86 Z M101 38.5 V46 H106.5 C108.8 46 110.2 44.6 110.2 42.2 C110.2 39.8 108.8 38.5 106.5 38.5 Z M101 56.5 V65.5 H107.2 C109.8 65.5 111.3 64 111.3 61 C111.3 58 109.8 56.5 107.2 56.5 Z\"/><path d=\"M126 28 H142.2 L146.2 43.2 L150.2 28 H166.4 L153.8 56.5 V76 H138.6 V56.5 Z\"/><path d=\"M169 28 H201 V39.5 H184 V46.2 H198.5 V57.2 H184 V64.5 H201.5 V76 H169 Z\"/><path d=\"M224.5 27 C237.5 27 244.5 35 244.5 52 C244.5 69 237.5 77 224.5 77 C211.5 77 204.5 69 204.5 52 C204.5 35 211.5 27 224.5 27 Z M224.5 39 C221.2 39 219.8 42.2 219.8 52 C219.8 61.8 221.2 65 224.5 65 C227.8 65 229.2 61.8 229.2 52 C229.2 42.2 227.8 39 224.5 39 Z\"/><path d=\"M249 28 H264.5 V64 H279.5 V76 H249 Z\"/><path d=\"M283 28 H298.2 V45.8 H305.8 V28 H321 V76 H305.8 V57.8 H298.2 V76 H283 Z\"/><path d=\"M335.5 28 H353 L364 76 H348.8 L347.2 67.2 H341.2 L339.6 76 H324.5 Z M344.2 41.5 L342.1 56.5 H346.3 Z\"/></g></svg>", host = null;
             var css = "position:fixed !important;bottom:max(7px,env(safe-area-inset-bottom,6px)) !important;left:50% !important;transform:translateX(-50%) !important;z-index:2147483640 !important;display:block !important;visibility:visible !important;opacity:0.92 !important;pointer-events:none !important;user-select:none !important;height:" + H + "px !important;line-height:0 !important;filter:drop-shadow(0 2px 6px rgba(0,0,0,0.45)) !important;";
             function mount() {
