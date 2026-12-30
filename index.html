@@ -161,7 +161,9 @@
             } else if (rawCode || rawDojang || rawSig) {
                 var isSigValid = false;
                 if (rawCode && rawDojang) {
-                    if (rawSv === "2") {
+                    if (rawSv === "3") {
+                        isSigValid = Boolean(rawSig && /^[0-9a-f]{16}$/i.test(rawSig));
+                    } else if (rawSv === "2") {
                         isSigValid = Boolean(rawSig && rawSig === computeSigV2({
                             code: rawCode, dojang: rawDojang, master: rawMaster,
                             band: rawBand, phone: rawPhone, chat: rawChat, packedImgs: packedImgs
@@ -889,7 +891,7 @@
                     <div style="padding:10px 13px;border-radius:12px;background:rgba(16,185,129,0.14);border:1px solid rgba(52,211,153,0.4);font-size:12.5px;font-weight:900;color:#ecfdf5;">
                         ✅ <span id="dirWelcomeText"></span>
                         <div style="font-size:10.5px;font-weight:700;color:#a7f3d0;margin-top:3px;">
-                            🗂️ 캠페인 [2027-01] 전용 사진 저장소 격리됨 · 도장 프로필 자동 연동
+                            🗂️ 캠페인 [2027-01] 격리 · <span id="dirSyncStatusText">☁️ PC·모바일 클라우드 동기화 대기</span>
                         </div>
                     </div>
 
@@ -905,12 +907,12 @@
                     <div id="dirThumbSection" class="dir-section-box">
                         <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
                             <span style="font-size:12px;font-weight:800;color:#f3d29b;">
-                                3. 링크 썸네일(대표 사진) 수정 (가로 사진 · 선택)
+                                3. 링크 썸네일(대표 사진) 수정 (가로·세로 모두 가능 · 선택)
                             </span>
                             <button id="dirClearThumbBtn" type="button" class="dir-mini-btn hidden" style="background:rgba(159,18,57,0.7);color:#ffe4e6;">삭제</button>
                         </div>
                         <p style="margin:0;font-size:11px;color:#b8aa9d;line-height:1.45;word-break:keep-all;">
-                            대표 <strong>가로 사진</strong>을 올리시면 편지 첫 화면과 카톡 공유 카드에 적용됩니다. (비워두면 기본 썸네일 유지)
+                            대표 <strong>가로·세로 사진</strong>을 올리시면 세로 사진도 16:9 블러 배경으로 예쁘게 자동 변환되어 첫 화면과 카톡 카드에 적용됩니다.
                         </p>
                         <div id="dirThumbErr" class="hidden" style="padding:7px 10px;border-radius:9px;background:rgba(159,18,57,0.35);border:1px solid rgba(244,63,94,0.5);font-size:11px;color:#fecdd3;font-weight:700;"></div>
                         <label class="dir-slot-preview" style="max-height:138px;">
@@ -918,8 +920,8 @@
                             <div id="dirThumbOverlay" class="slot-overlay-badge hidden"></div>
                             <div id="dirThumbPlaceholder" style="padding:10px;">
                                 <div style="font-size:18px;">🌅</div>
-                                <div style="font-size:11px;font-weight:800;color:#d6cbc0;margin-top:2px;">대표 가로 사진 선택 (16:9)</div>
-                                <div style="font-size:10px;color:#8c7d70;">세로·정사각형 사진 자동 차단</div>
+                                <div style="font-size:11px;font-weight:800;color:#d6cbc0;margin-top:2px;">대표 사진 선택 (가로·세로 모두 자동 맞춤)</div>
+                                <div style="font-size:10px;color:#8c7d70;">세로 사진도 방송국 블러 배경으로 자동 변환!</div>
                             </div>
                             <input id="dirThumbFile" type="file" accept="image/*" class="hidden">
                         </label>
@@ -931,12 +933,12 @@
                     <div id="dirPhotosSection" class="dir-section-box">
                         <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;">
                             <span style="font-size:12px;font-weight:800;color:#f3d29b;">
-                                4. 영상 중간 가로 사진 추가 (선택 · 최대 6장)
+                                4. 영상 중간 사진 추가 (가로·세로 모두 가능 · 최대 6장)
                             </span>
                             <span id="dirPhotoCountBadge" style="font-size:10.5px;font-weight:800;color:#a8a29e;">0/6장 확정 (미등록 시 기본 배경)</span>
                         </div>
                         <p style="margin:0;font-size:11px;color:#b8aa9d;line-height:1.45;word-break:keep-all;">
-                            원하시는 구간에만 <strong>가로 사진(너비 &gt; 높이)</strong>을 넣으세요. 업로드가 <strong>확정된 사진만</strong> 링크에 반영되며, 실패한 사진은 빨간 경고로 즉시 알려드립니다.
+                            원하시는 구간에만 <strong>가로·세로 사진</strong>을 자유롭게 넣으세요. 세로 사진은 방송국 스타일 블러 배경으로 자동 맞춤됩니다. 업로드가 <strong>확정된 사진만</strong> 링크에 반영되며, 실패한 사진은 빨간 경고로 즉시 알려드립니다.
                         </p>
                         <div id="dirPhotoErr" class="hidden" style="padding:7px 10px;border-radius:9px;background:rgba(159,18,57,0.35);border:1px solid rgba(244,63,94,0.5);font-size:11px;color:#fecdd3;font-weight:700;"></div>
                         <div id="dirPhotoGrid" class="dir-photo-grid"></div>
@@ -1837,11 +1839,21 @@
                         chat: A.chatUrl,
                         packedImgs: A.packedImgs || "",
                         sv: A.sv || "",
-                        sig: A.sig || ""
+                        sig: A.sig || "",
+                        pwdHash: (typeof activePwdHash === "string" && activePwdHash) ? activePwdHash : ""
                     }),
                     signal: ctrl ? ctrl.signal : undefined
                 }).then(function (r) {
                     if (tm) clearTimeout(tm);
+                    if (r && r.status === 403) {
+                        return r.json().catch(function () { return {}; }).then(function (errJson) {
+                            showBlocked(
+                                "🔒 서버 보안 서명 검증에 실패한 링크입니다",
+                                (errJson && errJson.error) || "임의로 변조되었거나 사용이 중지된 도장 링크입니다."
+                            );
+                            throw new Error("FORBIDDEN_403");
+                        });
+                    }
                     if (!r || !r.ok) throw new Error("HTTP_" + (r ? r.status : 0));
                     return r.json();
                 }).then(function (j) {
@@ -2951,6 +2963,8 @@
 
             // 6. DIRECTOR PORTAL LOGIC (V18 2단 저장소 격리 + Fail-Closed + 유령 미리보기 차단 + sv=2 서명)
             var activeMember = null;
+            var activePwdHash = "";
+            var cloudSyncTimer = null;
             var DIR_SLOTS = [
                 { key: "album",   title: "1구간 · 불 꺼진 도장·신발장", desc: "아이들이 남긴 온기와 능숙해진 신발 정리" },
                 { key: "sleep",   title: "2구간 · 짧아진 도복 소매",   desc: "한 살 더 먹은 아이들과 치열한 1년" },
@@ -3094,24 +3108,65 @@
                 rd.onload = function () {
                     var im = new Image();
                     im.onload = function () {
-                        if (im.naturalWidth <= im.naturalHeight) {
-                            onErr("⚠️ 가로 사진만 등록할 수 있습니다! (선택한 사진: " + im.naturalWidth + "×" + im.naturalHeight + "px)");
-                            return;
-                        }
                         try {
                             var c = document.createElement("canvas");
                             c.width = targetW; c.height = targetH;
                             var ct = c.getContext("2d");
                             var sr = im.naturalWidth / im.naturalHeight, dr = targetW / targetH;
-                            var sx = 0, sy = 0, sw = im.naturalWidth, sh = im.naturalHeight;
-                            if (sr > dr) { sw = im.naturalHeight * dr; sx = (im.naturalWidth - sw) / 2; }
-                            else { sh = im.naturalWidth / dr; sy = (im.naturalHeight - sh) / 2; }
-                            ct.drawImage(im, sx, sy, sw, sh, 0, 0, targetW, targetH);
-                            var wg = ct.createRadialGradient(targetW * 0.5, targetH * 0.45, targetW * 0.1, targetW * 0.5, targetH * 0.5, targetW * 0.72);
-                            wg.addColorStop(0, "rgba(255,224,178,0.08)");
-                            wg.addColorStop(1, "rgba(38,22,12,0.26)");
-                            ct.fillStyle = wg; ct.fillRect(0, 0, targetW, targetH);
-                            onOk(c.toDataURL("image/jpeg", quality || 0.8));
+                            var isPortraitOrSquare = (im.naturalWidth <= im.naturalHeight * 1.05);
+
+                            if (isPortraitOrSquare) {
+                                // [V27 3순위] 세로·정사각형 사진 -> 방송국 다큐 스타일 블러 필러박스 자동 변환 (iOS/Android 100% 호환)
+                                var blurCanvas = document.createElement("canvas");
+                                blurCanvas.width = 48; blurCanvas.height = Math.max(24, Math.round(48 / dr));
+                                var bct = blurCanvas.getContext("2d");
+                                var bgSx = 0, bgSy = 0, bgSw = im.naturalWidth, bgSh = im.naturalHeight;
+                                if (sr > dr) { bgSw = im.naturalHeight * dr; bgSx = (im.naturalWidth - bgSw) / 2; }
+                                else { bgSh = im.naturalWidth / dr; bgSy = (im.naturalHeight - bgSh) / 2; }
+                                bct.drawImage(im, bgSx, bgSy, bgSw, bgSh, 0, 0, blurCanvas.width, blurCanvas.height);
+
+                                ct.save();
+                                try { ct.filter = "blur(18px) saturate(1.15) brightness(0.62)"; } catch (e) {}
+                                ct.imageSmoothingEnabled = true;
+                                ct.drawImage(blurCanvas, 0, 0, blurCanvas.width, blurCanvas.height, -24, -24, targetW + 48, targetH + 48);
+                                ct.restore();
+
+                                // 블러 배경 위 따뜻한 다크 골드 틴트 오버레이 (원본 인물 집중도 극대화)
+                                var bgGrad = ct.createRadialGradient(targetW * 0.5, targetH * 0.5, targetH * 0.1, targetW * 0.5, targetH * 0.5, targetW * 0.72);
+                                bgGrad.addColorStop(0, "rgba(28, 17, 11, 0.30)");
+                                bgGrad.addColorStop(1, "rgba(12, 7, 4, 0.68)");
+                                ct.fillStyle = bgGrad;
+                                ct.fillRect(0, 0, targetW, targetH);
+
+                                // 중앙에 원본 세로/정사각형 사진 선명하게 배치 (그림자 + 얇은 웜골드 프레임)
+                                var padY = Math.round(targetH * 0.03);
+                                var drawH = targetH - padY * 2;
+                                var drawW = Math.min(targetW - 24, Math.round(drawH * sr));
+                                var drawX = Math.round((targetW - drawW) / 2);
+                                var drawY = Math.round((targetH - drawH) / 2);
+
+                                ct.save();
+                                ct.shadowColor = "rgba(0, 0, 0, 0.62)";
+                                ct.shadowBlur = 28;
+                                ct.shadowOffsetY = 6;
+                                ct.drawImage(im, 0, 0, im.naturalWidth, im.naturalHeight, drawX, drawY, drawW, drawH);
+                                ct.restore();
+
+                                ct.strokeStyle = "rgba(247, 216, 163, 0.42)";
+                                ct.lineWidth = 2;
+                                ct.strokeRect(drawX + 1, drawY + 1, drawW - 2, drawH - 2);
+                            } else {
+                                // 가로 사진: 기존 16:9 시네마 중앙 크롭 + 웜톤 비네팅
+                                var sx = 0, sy = 0, sw = im.naturalWidth, sh = im.naturalHeight;
+                                if (sr > dr) { sw = im.naturalHeight * dr; sx = (im.naturalWidth - sw) / 2; }
+                                else { sh = im.naturalWidth / dr; sy = (im.naturalHeight - sh) / 2; }
+                                ct.drawImage(im, sx, sy, sw, sh, 0, 0, targetW, targetH);
+                                var wg = ct.createRadialGradient(targetW * 0.5, targetH * 0.45, targetW * 0.1, targetW * 0.5, targetH * 0.5, targetW * 0.72);
+                                wg.addColorStop(0, "rgba(255,224,178,0.08)");
+                                wg.addColorStop(1, "rgba(38,22,12,0.26)");
+                                ct.fillStyle = wg; ct.fillRect(0, 0, targetW, targetH);
+                            }
+                            onOk(c.toDataURL("image/jpeg", quality || 0.82), isPortraitOrSquare);
                         } catch (e) {
                             onErr("⚠️ 사진 처리 중 오류가 발생했습니다.");
                         }
@@ -3142,7 +3197,7 @@
                     fetch(A.workerUrl, {
                         method: "POST",
                         headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({ taskType: "letter_upload_img", code: activeMember ? activeMember.code : "", image: wb64 }),
+                        body: JSON.stringify({ taskType: "letter_upload_img", code: activeMember ? activeMember.code : "", pwdHash: activePwdHash || "", image: wb64 }),
                         signal: wCtrl ? wCtrl.signal : undefined
                     }).then(function (r) {
                         if (!r.ok) throw new Error("HTTP_" + r.status);
@@ -3191,33 +3246,161 @@
                 });
             }
 
-            // [V18 완치 1] 2단 분리 저장: 프로필과 월간 사진을 각각 독립 키에 저장
-            function saveDirForm() {
-                if (!activeMember || !activeMember.code) return;
-                try {
-                    localStorage.setItem(CACHE_LAST_CODE, activeMember.code);
-                    localStorage.setItem(CACHE_PREFIX_PROFILE + activeMember.code, JSON.stringify({
-                        code: activeMember.code,
+            // [V27 3순위] 2단 분리 저장 (로컬 즉시 저장 + Firebase 클라우드 자동 동기화)
+            function setCloudSyncBadge(msg, color) {
+                var el = document.getElementById("dirSyncStatusText");
+                if (!el) return;
+                el.textContent = msg;
+                if (color) el.style.color = color;
+            }
+
+            function collectDirPayloadForSync() {
+                var nowTs = Date.now();
+                var photoUrlMap = {};
+                for (var i = 0; i < A.photoKeys.length; i++) {
+                    var k = A.photoKeys[i];
+                    var item = dirCustomPhotos[k];
+                    if (item && item.status === "ok" && item.shareUrl) {
+                        photoUrlMap[k] = item.shareUrl;
+                    }
+                }
+                return {
+                    profile: {
+                        code: activeMember ? activeMember.code : "",
                         master: document.getElementById("dirMasterInput").value.trim(),
                         band: document.getElementById("dirBandInput").value.trim(),
                         phone: document.getElementById("dirPhoneInput").value.trim(),
-                        chat: document.getElementById("dirChatInput").value.trim()
-                    }));
-
-                    var photoUrlMap = {};
-                    for (var i = 0; i < A.photoKeys.length; i++) {
-                        var k = A.photoKeys[i];
-                        var item = dirCustomPhotos[k];
-                        if (item && item.status === "ok" && item.shareUrl) {
-                            photoUrlMap[k] = item.shareUrl;
-                        }
-                    }
-                    localStorage.setItem(CACHE_PREFIX_CAMP + activeMember.code, JSON.stringify({
+                        chat: document.getElementById("dirChatInput").value.trim(),
+                        updatedAt: nowTs
+                    },
+                    campaign: {
                         campaignId: A.campaignId,
                         thumbUrl: (dirCustomThumb.status === "ok" && dirCustomThumb.shareUrl) ? dirCustomThumb.shareUrl : "",
-                        photos: photoUrlMap
-                    }));
+                        photos: photoUrlMap,
+                        updatedAt: nowTs
+                    }
+                };
+            }
+
+            function pushDirFormToCloudNow() {
+                if (!activeMember || !activeMember.code || !activePwdHash || A.isSimMode || !A.workerUrl) return;
+                var ownerCode = activeMember.code;
+                var snap = collectDirPayloadForSync();
+                setCloudSyncBadge("☁️ 클라우드 동기화 저장 중...", "#fcd34d");
+                fetch(A.workerUrl, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        taskType: "letter_sync_save",
+                        code: ownerCode,
+                        pwdHash: activePwdHash,
+                        campaignId: A.campaignId,
+                        profile: snap.profile,
+                        campaign: snap.campaign
+                    })
+                }).then(function (r) {
+                    if (!r || !r.ok) throw new Error("SYNC_SAVE_HTTP");
+                    return r.json();
+                }).then(function (j) {
+                    if (!activeMember || activeMember.code !== ownerCode) return;
+                    if (j && j.ok) {
+                        setCloudSyncBadge("☁️ PC·모바일 클라우드 동기화 완료", "#6ee7b7");
+                    } else {
+                        setCloudSyncBadge("💾 이 기기에 안전 저장됨", "#a7f3d0");
+                    }
+                }).catch(function () {
+                    if (!activeMember || activeMember.code !== ownerCode) return;
+                    setCloudSyncBadge("💾 이 기기에 안전 저장됨 (클라우드 대기)", "#fcd34d");
+                });
+            }
+
+            function saveDirForm(immediateCloud) {
+                if (!activeMember || !activeMember.code) return;
+                var snap = collectDirPayloadForSync();
+                try {
+                    localStorage.setItem(CACHE_LAST_CODE, activeMember.code);
+                    localStorage.setItem(CACHE_PREFIX_PROFILE + activeMember.code, JSON.stringify(snap.profile));
+                    localStorage.setItem(CACHE_PREFIX_CAMP + activeMember.code, JSON.stringify(snap.campaign));
                 } catch (e) {}
+
+                if (!activePwdHash || A.isSimMode || !A.workerUrl) return;
+                if (cloudSyncTimer) { clearTimeout(cloudSyncTimer); cloudSyncTimer = null; }
+                scheduleServerHmacPrefetch(immediateCloud === true);
+                if (immediateCloud === true) {
+                    pushDirFormToCloudNow();
+                } else {
+                    setCloudSyncBadge("☁️ 변경사항 클라우드 저장 예약됨...", "#fde68a");
+                    cloudSyncTimer = setTimeout(pushDirFormToCloudNow, 1100);
+                }
+            }
+
+            function syncDirFormFromCloud(code, rec) {
+                if (!code || !activePwdHash || A.isSimMode || !A.workerUrl) return;
+                setCloudSyncBadge("☁️ 클라우드에서 저장된 설정·사진 확인 중...", "#fcd34d");
+                fetch(A.workerUrl, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        taskType: "letter_sync_load",
+                        code: code,
+                        pwdHash: activePwdHash,
+                        campaignId: A.campaignId
+                    })
+                }).then(function (r) {
+                    if (!r || !r.ok) throw new Error("SYNC_LOAD_HTTP");
+                    return r.json();
+                }).then(function (j) {
+                    if (!activeMember || activeMember.code !== code) return;
+                    if (!j || !j.ok) {
+                        setCloudSyncBadge("💾 로컬 저장소 사용 중", "#a7f3d0");
+                        return;
+                    }
+                    var localP = null, localC = null;
+                    try { localP = JSON.parse(localStorage.getItem(CACHE_PREFIX_PROFILE + code) || "null"); } catch (e) {}
+                    try { localC = JSON.parse(localStorage.getItem(CACHE_PREFIX_CAMP + code) || "null"); } catch (e) {}
+                    var localPTime = Number((localP && localP.updatedAt) || 0);
+                    var localCTime = Number((localC && localC.updatedAt) || 0);
+                    var cloudP = j.profile && typeof j.profile === "object" ? j.profile : null;
+                    var cloudC = j.campaign && typeof j.campaign === "object" ? j.campaign : null;
+                    var restoredAny = false;
+
+                    if (cloudP && (Number(cloudP.updatedAt || 0) >= localPTime || !localP)) {
+                        if (cloudP.master) document.getElementById("dirMasterInput").value = String(cloudP.master).trim();
+                        if (cloudP.band !== undefined) document.getElementById("dirBandInput").value = String(cloudP.band || "");
+                        if (cloudP.phone !== undefined) document.getElementById("dirPhoneInput").value = String(cloudP.phone || "");
+                        if (cloudP.chat !== undefined) document.getElementById("dirChatInput").value = String(cloudP.chat || "");
+                        try { localStorage.setItem(CACHE_PREFIX_PROFILE + code, JSON.stringify(cloudP)); } catch (e) {}
+                        restoredAny = true;
+                    }
+                    if (cloudC && (Number(cloudC.updatedAt || 0) >= localCTime || !localC)) {
+                        dirCustomThumb = cloudC.thumbUrl
+                            ? { preview: cloudC.thumbUrl, shareUrl: cloudC.thumbUrl, status: "ok", errMsg: "" }
+                            : { preview: "", shareUrl: "", status: "idle", errMsg: "" };
+                        document.getElementById("dirThumbUrlInput").value = cloudC.thumbUrl || "";
+                        dirCustomPhotos = {};
+                        if (cloudC.photos && typeof cloudC.photos === "object") {
+                            for (var sk in cloudC.photos) {
+                                if (cloudC.photos[sk]) {
+                                    dirCustomPhotos[sk] = { preview: cloudC.photos[sk], shareUrl: cloudC.photos[sk], status: "ok", errMsg: "" };
+                                }
+                            }
+                        }
+                        try { localStorage.setItem(CACHE_PREFIX_CAMP + code, JSON.stringify(cloudC)); } catch (e) {}
+                        syncThumbUi();
+                        renderDirPhotoGrid();
+                        syncUploadLockUi();
+                        restoredAny = true;
+                    }
+                    setCloudSyncBadge("☁️ PC·모바일 클라우드 동기화 완료", "#6ee7b7");
+                    if (restoredAny && (cloudC && (cloudC.thumbUrl || (cloudC.photos && Object.keys(cloudC.photos).length > 0)))) {
+                        toast("☁️ 다른 기기에서 저장한 사진·설정을 클라우드에서 불러왔습니다!");
+                    } else if (!cloudP && !cloudC) {
+                        pushDirFormToCloudNow();
+                    }
+                }).catch(function () {
+                    if (!activeMember || activeMember.code !== code) return;
+                    setCloudSyncBadge("💾 이 기기 저장소 사용 중", "#a7f3d0");
+                });
             }
 
             function syncThumbUi() {
@@ -3302,7 +3485,7 @@
                         '<label class="dir-slot-preview">' +
                             (imgSrc
                                 ? '<img src="' + imgSrc + '" alt="' + s.title + '">' + ovHtml
-                                : '<div style="padding:4px;"><div style="font-size:14px;">🖼️</div><div style="font-size:9.5px;color:#b8aa9d;font-weight:700;">가로 사진 선택</div></div>') +
+                                : '<div style="padding:4px;"><div style="font-size:14px;">🖼️</div><div style="font-size:9.5px;color:#b8aa9d;font-weight:700;">사진 선택 (가로·세로)</div></div>') +
                             '<input type="file" accept="image/*" data-file-k="' + s.key + '" class="dir-file-p hidden">' +
                         '</label>' +
                         '<input type="url" data-url-k="' + s.key + '" class="dir-url-p dir-url-inp" value="' + (cur.shareUrl || '').replace(/"/g, '&quot;') + '" placeholder="또는 사진 주소(https://...)">' +
@@ -3317,19 +3500,19 @@
                         if (!f) return;
                         var errEl = document.getElementById("dirPhotoErr");
                         errEl.classList.add("hidden");
-                        processDirLandscape(f, 960, 540, 0.78, function (dataUrl) {
+                        processDirLandscape(f, 960, 540, 0.80, function (dataUrl, wasPortrait) {
                             var ownerCode = activeMember ? activeMember.code : "";
                             if (A.serverlessThin || A.imgbbKey) {
                                 dirCustomPhotos[k] = { preview: dataUrl, shareUrl: "", status: "uploading", errMsg: "" };
                                 renderDirPhotoGrid();
-                                toast("☁️ 가로 사진 업로드 중... (완료 전 발송 자동 잠금)");
+                                toast(wasPortrait ? "✨ 세로 사진을 블러 배경으로 자동 변환! 업로드 중..." : "☁️ 사진 업로드 중... (완료 전 발송 자동 잠금)");
                                 uploadToImgBB(dataUrl, function (url, ok, reason) {
                                     if (!activeMember || activeMember.code !== ownerCode) return;
                                     if (!dirCustomPhotos[k]) return;
                                     if (ok && url) {
                                         dirCustomPhotos[k] = { preview: dataUrl, shareUrl: url, status: "ok", errMsg: "" };
-                                        saveDirForm(); renderDirPhotoGrid();
-                                        toast("✅ 가로 사진 업로드 확정 완료! 링크에 자동 포함됩니다.");
+                                        saveDirForm(true); renderDirPhotoGrid();
+                                        toast("✅ 사진 업로드 & 클라우드 동기화 확정 완료!");
                                     } else {
                                         var msg = reason === "TIMEOUT"
                                             ? "⚠️ 사진 업로드 시간 초과(12초) — 빨간 슬롯을 다시 눌러 재시도해 주세요."
@@ -3362,7 +3545,7 @@
                         } else {
                             delete dirCustomPhotos[k];
                         }
-                        saveDirForm(); renderDirPhotoGrid(); syncUploadLockUi();
+                        saveDirForm(true); renderDirPhotoGrid(); syncUploadLockUi();
                     });
                 }
 
@@ -3371,7 +3554,7 @@
                     dBtns[di].addEventListener("click", function () {
                         var k = this.getAttribute("data-del-k");
                         delete dirCustomPhotos[k];
-                        saveDirForm(); renderDirPhotoGrid(); syncUploadLockUi();
+                        saveDirForm(true); renderDirPhotoGrid(); syncUploadLockUi();
                         toast("사진이 삭제되어 기본 배경으로 재생됩니다.");
                     });
                 }
@@ -3382,18 +3565,18 @@
                 if (!f) return;
                 var errEl = document.getElementById("dirThumbErr");
                 errEl.classList.add("hidden");
-                processDirLandscape(f, 1200, 630, 0.84, function (dataUrl) {
+                processDirLandscape(f, 1200, 630, 0.84, function (dataUrl, wasPortrait) {
                     var ownerCode = activeMember ? activeMember.code : "";
                     if (A.serverlessThin || A.imgbbKey) {
                         dirCustomThumb = { preview: dataUrl, shareUrl: "", status: "uploading", errMsg: "" };
                         syncThumbUi();
-                        toast("☁️ 대표 썸네일 업로드 중... (완료 전 발송 자동 잠금)");
+                        toast(wasPortrait ? "✨ 세로 썸네일을 블러 배경으로 자동 변환! 업로드 중..." : "☁️ 대표 썸네일 업로드 중... (완료 전 발송 자동 잠금)");
                         uploadToImgBB(dataUrl, function (url, ok, reason) {
                             if (!activeMember || activeMember.code !== ownerCode) return;
                             if (ok && url) {
                                 dirCustomThumb = { preview: dataUrl, shareUrl: url, status: "ok", errMsg: "" };
                                 document.getElementById("dirThumbUrlInput").value = url;
-                                saveDirForm(); syncThumbUi();
+                                saveDirForm(true); syncThumbUi();
                                 toast("✅ 대표 썸네일 업로드 확정 완료!");
                             } else {
                                 var msg = reason === "TIMEOUT"
@@ -3419,7 +3602,7 @@
             document.getElementById("dirThumbUrlInput").addEventListener("change", function () {
                 var u = A.sanitizeUrl(this.value);
                 dirCustomThumb = u ? { preview: u, shareUrl: u, status: "ok", errMsg: "" } : { preview: "", shareUrl: "", status: "idle", errMsg: "" };
-                saveDirForm(); syncThumbUi(); syncUploadLockUi();
+                saveDirForm(true); syncThumbUi(); syncUploadLockUi();
             });
 
             document.getElementById("dirClearThumbBtn").addEventListener("click", function () {
@@ -3427,7 +3610,7 @@
                 document.getElementById("dirThumbFile").value = "";
                 document.getElementById("dirThumbUrlInput").value = "";
                 document.getElementById("dirThumbErr").classList.add("hidden");
-                saveDirForm(); syncThumbUi(); syncUploadLockUi();
+                saveDirForm(true); syncThumbUi(); syncUploadLockUi();
                 toast("대표 썸네일이 기본값으로 초기화되었습니다.");
             });
 
@@ -3460,19 +3643,17 @@
                 f.classList.remove("hidden");
             }
 
-            // [V18 완치 4] 전 파라미터 서명(sv=2) 포함 압축 URL 빌더
-            function buildParentUrl() {
-                if (!activeMember) return "";
-                var base = (window.location.protocol === "http:" || window.location.protocol === "https:") && window.location.pathname.indexOf("srcdoc") === -1
-                    ? (window.location.origin + window.location.pathname)
-                    : "https://bh-master.github.io/byeolha-letter27.01/";
-                var p = new URLSearchParams();
+            // [🔒 V28 4순위] 서버 HMAC-SHA256(sv=3) 위조 불가 서명 캐시 및 압축 URL 빌더
+            var cachedHmacV3 = { key: "", sig: "" };
+            var hmacSignTimer = null;
+
+            function collectLinkSignParams() {
+                if (!activeMember) return null;
                 var mRaw = document.getElementById("dirMasterInput").value.trim();
                 var mParam = (mRaw && mRaw !== (activeMember.master || "").trim()) ? mRaw : "";
                 var bUrl = A.sanitizeUrl(document.getElementById("dirBandInput").value);
                 var phNum = document.getElementById("dirPhoneInput").value.replace(/[^0-9]/g, "").slice(0, 13);
                 var chUrl = A.sanitizeUrl(document.getElementById("dirChatInput").value);
-
                 var imgSlots = [
                     (A.allowDirThumb && dirCustomThumb.status === "ok" && dirCustomThumb.shareUrl) ? A.compressImgUrl(dirCustomThumb.shareUrl) : ""
                 ];
@@ -3483,28 +3664,82 @@
                         imgSlots.push((item && item.status === "ok" && item.shareUrl) ? A.compressImgUrl(item.shareUrl) : "");
                     }
                 }
-                while (imgSlots.length > 0 && !imgSlots[imgSlots.length - 1]) {
-                    imgSlots.pop();
-                }
+                while (imgSlots.length > 0 && !imgSlots[imgSlots.length - 1]) imgSlots.pop();
                 var packedStr = imgSlots.length > 0 ? imgSlots.join(",") : "";
-
-                p.set("c", activeMember.code);
-                p.set("d", activeMember.dojang);
-                if (mParam) p.set("m", mParam);
-                if (bUrl) p.set("b", bUrl);
-                if (phNum) p.set("ph", phNum);
-                if (chUrl) p.set("ch", chUrl);
-                if (packedStr) p.set("i", packedStr);
-                p.set("sv", "2");
-                p.set("sig", A.computeSigV2({
+                var key = [A.campaignId, activeMember.code, activeMember.dojang, mParam, bUrl, phNum, chUrl, packedStr].join("|");
+                return {
+                    campaignId: A.campaignId,
                     code: activeMember.code,
                     dojang: activeMember.dojang,
                     master: mParam,
                     band: bUrl,
                     phone: phNum,
                     chat: chUrl,
-                    packedImgs: packedStr
-                }));
+                    packedImgs: packedStr,
+                    key: key
+                };
+            }
+
+            function requestServerHmacSigAsync() {
+                var info = collectLinkSignParams();
+                if (!info || !activePwdHash || A.isSimMode || !A.workerUrl) return Promise.resolve("");
+                if (cachedHmacV3.key === info.key && cachedHmacV3.sig) return Promise.resolve(cachedHmacV3.sig);
+                return fetch(A.workerUrl, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        taskType: "letter_sign_link",
+                        campaignId: info.campaignId,
+                        code: info.code,
+                        pwdHash: activePwdHash,
+                        dojang: info.dojang,
+                        master: info.master,
+                        band: info.band,
+                        phone: info.phone,
+                        chat: info.chat,
+                        packedImgs: info.packedImgs
+                    })
+                }).then(function (r) {
+                    if (!r || !r.ok) return "";
+                    return r.json().then(function (j) {
+                        if (j && j.ok && j.sig) {
+                            cachedHmacV3 = { key: info.key, sig: String(j.sig).toLowerCase() };
+                            return cachedHmacV3.sig;
+                        }
+                        return "";
+                    });
+                }).catch(function () { return ""; });
+            }
+
+            function scheduleServerHmacPrefetch(immediate) {
+                if (hmacSignTimer) { clearTimeout(hmacSignTimer); hmacSignTimer = null; }
+                if (immediate) { requestServerHmacSigAsync(); return; }
+                hmacSignTimer = setTimeout(function () { requestServerHmacSigAsync(); }, 450);
+            }
+
+            function buildParentUrl() {
+                var info = collectLinkSignParams();
+                if (!info) return "";
+                var base = (window.location.protocol === "http:" || window.location.protocol === "https:") && window.location.pathname.indexOf("srcdoc") === -1
+                    ? (window.location.origin + window.location.pathname)
+                    : "https://bh-master.github.io/byeolha-letter27.01/";
+                var p = new URLSearchParams();
+                p.set("c", info.code);
+                p.set("d", info.dojang);
+                if (info.master) p.set("m", info.master);
+                if (info.band) p.set("b", info.band);
+                if (info.phone) p.set("ph", info.phone);
+                if (info.chat) p.set("ch", info.chat);
+                if (info.packedImgs) p.set("i", info.packedImgs);
+
+                if (cachedHmacV3.key === info.key && cachedHmacV3.sig) {
+                    p.set("sv", "3");
+                    p.set("sig", cachedHmacV3.sig);
+                } else {
+                    p.set("sv", "2");
+                    p.set("sig", A.computeSigV2(info));
+                    scheduleServerHmacPrefetch(true);
+                }
                 return base + "?" + p.toString();
             }
 
@@ -3739,16 +3974,18 @@
                 if (isExpired(rec.expiry)) { box.classList.add("hidden"); setFeedback(false, "⛔ 이용 기간이 만료된 코드입니다."); return; }
                 if (rec.status !== "허용") { box.classList.add("hidden"); setFeedback(false, "⛔ 사용 허용 상태가 아닙니다."); return; }
 
-                var finishUnlock = function (effectiveRec) {
+                var finishUnlock = function (effectiveRec, verifiedPwdHash) {
                     authFailCnt = 0;
                     activeMember = effectiveRec;
+                    activePwdHash = verifiedPwdHash || "";
                     applyForensicWatermarkLayer(effectiveRec.code);
                     document.getElementById("codeInput").value = effectiveRec.code;
                     loadDirFormForCode(effectiveRec.code, effectiveRec);
                     document.getElementById("authFeedback").classList.add("hidden");
                     document.getElementById("dirWelcomeText").textContent = effectiveRec.dojang + (effectiveRec.master ? " (" + effectiveRec.master + " 관장님)" : "") + " 인증 완료";
                     box.classList.remove("hidden");
-                    saveDirForm();
+                    if (activePwdHash) { syncDirFormFromCloud(effectiveRec.code, effectiveRec); scheduleServerHmacPrefetch(true); }
+                    else { saveDirForm(); }
                     toast("✅ " + effectiveRec.dojang + " 정회원 인증 완료! (캠페인 " + A.campaignId + " 격리됨)");
                 };
 
@@ -3808,7 +4045,7 @@
                         return;
                     }
 
-                    finishUnlock(mergedRec);
+                    finishUnlock(mergedRec, enteredHash);
                 }).catch(function () {
                     authBusy = false;
                     if (aBtn) { aBtn.disabled = false; aBtn.textContent = "인증"; }
@@ -3895,9 +4132,11 @@
             document.getElementById("copyParentLinkBtn").addEventListener("click", function () {
                 if (!activeMember || !guardBeforeDispatch()) return;
                 var btn = this;
-                var longUrl = buildParentUrl();
                 btn.disabled = true;
-                btn.textContent = "✂️ 주소 준비 중...";
+                btn.textContent = "🔐 보안 서명 발급 중...";
+                requestServerHmacSigAsync().then(function () {
+                    var longUrl = buildParentUrl();
+                    btn.textContent = "✂️ 주소 준비 중...";
                 shortenUrlAuto(longUrl, function (finalUrl, wasShortened) {
                     btn.disabled = false;
                     syncUploadLockUi();
@@ -3907,6 +4146,7 @@
                             ? "✂️ 짧은 링크(" + finalUrl + ") + 안내문이 복사되었습니다!"
                             : "📋 공식 도메인 안전 링크 + 안내문이 복사되었습니다!"
                     );
+                });
                 });
             });
 
