@@ -896,7 +896,9 @@
                     <div style="padding:10px 13px;border-radius:12px;background:rgba(16,185,129,0.14);border:1px solid rgba(52,211,153,0.4);font-size:12.5px;font-weight:900;color:#ecfdf5;">
                         ✅ <span id="dirWelcomeText"></span>
                         <div style="font-size:10.5px;font-weight:700;color:#a7f3d0;margin-top:3px;">
-                            🗂️ 캠페인 [2027-01] 격리 · $1
+                            🗂️ 캠페인 [2027-01] 격리 · <span id="dirSyncStatusText">☁️ PC·모바일 클라우드 동기화 대기</span>
+                        </div>
+                    </div>
 
                     <!-- [💎 V29 5순위] 도장별 실시간 열람 통계 & 학부모 감동 답장함 -->
                     <div id="dirStatsReplyPanel" class="dir-section-box" style="border-color:rgba(245,198,118,0.45);background:linear-gradient(160deg,rgba(36,22,14,0.88),rgba(14,10,8,0.92));">
@@ -2670,6 +2672,7 @@
                     preloadAllScenePhotos();
                     renderFullModal();
                     if (A.isShortLink && !A._shortResolved) { resolveShortLinkIfNeeded(); }
+                    else if (A.isShortLink && !A._shortResolved) { resolveShortLinkIfNeeded(); }
                     else if (A.serverlessThin && !CUES.length) { loadRemoteScriptIfNeeded(); }
                 }
             }
