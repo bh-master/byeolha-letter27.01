@@ -131,6 +131,9 @@
             var rawSig = safeDecode(gp("sig")).toLowerCase();
             var rawSv = safeDecode(gp("sv"));
             var packedImgs = safeDecode(gp("i"));
+            var rawShortK = normalizeCode(safeDecode(gp("k")));
+            var rawShortS = safeDecode(gp("s")).toLowerCase();
+            var isShortLinkValid = Boolean(rawShortK && /^[0-9a-f]{12}$/i.test(rawShortS));
 
             var urlPhotos = {};
             var hasUrlPhotos = false;
@@ -158,6 +161,8 @@
             var mode = "director";
             if (!isHostAllowed()) {
                 mode = "domain_blocked";
+            } else if (isShortLinkValid) {
+                mode = "parent";
             } else if (rawCode || rawDojang || rawSig) {
                 var isSigValid = false;
                 if (rawCode && rawDojang) {
@@ -180,8 +185,11 @@
                 mode: mode,
                 isSimMode: false,
                 isPreviewFromDirector: false,
-                code: mode === "parent" ? rawCode : "",
-                dojang: mode === "parent" ? rawDojang : "",
+                isShortLink: isShortLinkValid,
+                shortK: isShortLinkValid ? rawShortK : "",
+                shortS: isShortLinkValid ? rawShortS : "",
+                code: mode === "parent" ? (rawCode || rawShortK) : "",
+                dojang: mode === "parent" ? (rawDojang || (isShortLinkValid ? "편지를 불러오는 중..." : "")) : "",
                 master: mode === "parent" ? rawMaster : "",
                 phone: mode === "parent" ? rawPhone : "",
                 chatUrl: mode === "parent" ? rawChat : "",
@@ -764,7 +772,6 @@
             max-height: clamp(136px, 24dvh, 192px) !important;
             margin-bottom: 10px !important;
         }
-        /* 대표 썸네일 등록 시 첫 화면 봉투·간격 자동 축소 (버튼 짤림 0%) */
         .arrive-stage.has-thumb .arrive-thumb-banner {
             max-width: 244px !important;
             margin: 4px 0 6px !important;
@@ -787,7 +794,6 @@
             height: 38px !important;
             font-size: 12px !important;
         }
-        /* 긴 문단(5~7줄) 자동 폰트·줄간격 축소 (자막 위아래 짤림 0%) */
         .sub-main.dense-sub {
             font-size: clamp(14.5px, 3.8vw, 16.5px) !important;
             line-height: 1.76 !important;
@@ -802,7 +808,6 @@
         .sub-main.ultra-dense-sub .reveal-line {
             margin-bottom: 1px !important;
         }
-        /* 카톡 인앱 브라우저 · 아이폰 SE · 갤럭시 플립 등 작은 세로 화면 대응 */
         @media (max-height: 690px) {
             #coverDojang { font-size: 21px !important; margin-bottom: 4px !important; }
             .arrive-stage > p { font-size: 12.5px !important; line-height: 1.55 !important; }
@@ -891,7 +896,30 @@
                     <div style="padding:10px 13px;border-radius:12px;background:rgba(16,185,129,0.14);border:1px solid rgba(52,211,153,0.4);font-size:12.5px;font-weight:900;color:#ecfdf5;">
                         ✅ <span id="dirWelcomeText"></span>
                         <div style="font-size:10.5px;font-weight:700;color:#a7f3d0;margin-top:3px;">
-                            🗂️ 캠페인 [2027-01] 격리 · <span id="dirSyncStatusText">☁️ PC·모바일 클라우드 동기화 대기</span>
+                            🗂️ 캠페인 [2027-01] 격리 · $1
+
+                    <!-- [💎 V29 5순위] 도장별 실시간 열람 통계 & 학부모 감동 답장함 -->
+                    <div id="dirStatsReplyPanel" class="dir-section-box" style="border-color:rgba(245,198,118,0.45);background:linear-gradient(160deg,rgba(36,22,14,0.88),rgba(14,10,8,0.92));">
+                        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+                            <span style="font-size:12px;font-weight:900;color:#fde68a;">📊 실시간 열람 통계 &amp; 💌 학부모 감동 답장함</span>
+                            <button id="refreshStatsBtn" type="button" class="dir-mini-btn" style="background:rgba(232,188,128,0.22);color:#fde68a;border:1px solid rgba(232,188,128,0.4);">🔄 새로고침</button>
+                        </div>
+                        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;text-align:center;">
+                            <div style="padding:8px 4px;border-radius:10px;background:rgba(0,0,0,0.42);border:1px solid rgba(255,236,209,0.12);">
+                                <div style="font-size:10px;color:#b8aa9d;font-weight:700;">👀 봉투 열람</div>
+                                <div id="dirStatOpens" style="font-size:16px;font-weight:900;color:#fef3c7;margin-top:2px;">-</div>
+                            </div>
+                            <div style="padding:8px 4px;border-radius:10px;background:rgba(0,0,0,0.42);border:1px solid rgba(255,236,209,0.12);">
+                                <div style="font-size:10px;color:#b8aa9d;font-weight:700;">🎬 완독률</div>
+                                <div id="dirStatRate" style="font-size:16px;font-weight:900;color:#6ee7b7;margin-top:2px;">-</div>
+                            </div>
+                            <div style="padding:8px 4px;border-radius:10px;background:rgba(0,0,0,0.42);border:1px solid rgba(255,236,209,0.12);">
+                                <div style="font-size:10px;color:#b8aa9d;font-weight:700;">💌 도착 답장</div>
+                                <div id="dirStatReplyCnt" style="font-size:16px;font-weight:900;color:#fda4af;margin-top:2px;">-</div>
+                            </div>
+                        </div>
+                        <div id="dirRepliesList" style="max-height:175px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;font-size:11.5px;color:#d6cbc0;">
+                            <div style="text-align:center;padding:8px;color:#94a3b8;font-size:11px;">학부모님께 편지를 보내시면 열람 수와 감동 답장이 이곳에 실시간으로 모입니다.</div>
                         </div>
                     </div>
 
@@ -988,7 +1016,7 @@
                         <div id="kakaoShareDiag" class="hidden" style="padding:10px 12px;border-radius:12px;background:rgba(245,158,11,0.14);border:1px solid rgba(251,191,36,0.48);font-size:11.5px;color:#fde68a;line-height:1.55;word-break:keep-all;"></div>
                         <label style="display:flex;align-items:center;justify-content:center;gap:6px;font-size:11px;color:#d6c7b4;cursor:pointer;padding:2px 0;">
                             <input id="useShortUrlChk" type="checkbox" checked style="accent-color:#e8bc80;">
-                            <span>✂️ 링크 복사 시 짧은 주소(is.gd) 변환 사용 (끄면 공식 도메인 주소 그대로 복사)</span>
+                            <span>⚡ 별하 자사 초단축 공식 주소(?k=...) 사용 (스팸 차단 0% · 전화번호·사진 주소 숨김)</span>
                         </label>
                         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
                             <button id="copyParentLinkBtn" type="button" class="btn-sub">✂️ 링크 + 문구 복사</button>
@@ -1273,6 +1301,10 @@
                               placeholder="감사의 마음을 한 줄로 남겨주세요."></textarea>
                 </div>
                 <div style="display:flex;flex-direction:column;gap:7px;padding-top:2px;">
+                    <button id="sendReplyInAppBtn" type="button"
+                            style="width:100%;padding:13px;border-radius:12px;border:0;background:linear-gradient(90deg,#cf9855 0%,#f7deb3 50%,#cf9855 100%);color:#1a120d;font-size:13.5px;font-weight:900;cursor:pointer;box-shadow:0 6px 18px rgba(207,152,85,0.32);">
+                        ✨ 관장님 답장함으로 바로 보내기 (가장 간편 · 즉시 전달)
+                    </button>
                     <button id="sendReplySmsBtn" type="button" class="hidden"
                             style="width:100%;padding:13px;border-radius:12px;border:0;background:linear-gradient(90deg,#7c2d12,#9a3412);color:#fef3c7;font-size:13.5px;font-weight:900;cursor:pointer;">
                         📱 관장님께 문자로 바로 답장 보내기
@@ -1820,7 +1852,105 @@
                 CUE_RANGES = arr;
             }
             var remoteScriptPromise = null;
+            var shortResolvePromise = null;
+
+            // [💎 V29 5순위] 도장별 실시간 열람 수 · 완독률 익명 기록 (세션당 1회 중복 방지)
+            function trackLetterEvent(evName) {
+                if (A.isSimMode || A.isPreviewFromDirector || !A.code || !A.workerUrl) return;
+                var sKey = "bh_trk_" + evName + "_" + A.campaignId + "_" + A.code;
+                try {
+                    if (sessionStorage.getItem(sKey)) return;
+                    sessionStorage.setItem(sKey, "1");
+                } catch (e) {}
+                try {
+                    fetch(A.workerUrl, {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        keepalive: true,
+                        body: JSON.stringify({
+                            taskType: "letter_track_event",
+                            campaignId: A.campaignId,
+                            code: A.code,
+                            event: evName
+                        })
+                    }).catch(function () {});
+                } catch (e) {}
+            }
+
+            // [💎 V29 5순위] 별하 자사 초단축 링크(?k=BH-101&s=...) 복원 + 원고 동시 로드
+            function resolveShortLinkIfNeeded() {
+                if (!A.isShortLink || A._shortResolved) return Promise.resolve(true);
+                if (shortResolvePromise) return shortResolvePromise;
+                var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+                var tm = ctrl ? setTimeout(function () { try { ctrl.abort(); } catch (e) {} }, 6500) : null;
+                shortResolvePromise = fetch(A.workerUrl, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        taskType: "letter_resolve_short",
+                        campaignId: A.campaignId,
+                        k: A.shortK,
+                        s: A.shortS
+                    }),
+                    signal: ctrl ? ctrl.signal : undefined
+                }).then(function (r) {
+                    if (tm) clearTimeout(tm);
+                    if (r && r.status === 403) {
+                        return r.json().catch(function () { return {}; }).then(function (errJson) {
+                            showBlocked("🔒 서버 보안 서명 검증에 실패한 링크입니다", (errJson && errJson.error) || "유효하지 않은 단축 링크입니다.");
+                            throw new Error("SHORT_403");
+                        });
+                    }
+                    if (!r || !r.ok) throw new Error("SHORT_HTTP_" + (r ? r.status : 0));
+                    return r.json();
+                }).then(function (j) {
+                    if (!j || !j.ok || !j.config) throw new Error("SHORT_EMPTY");
+                    var cfg = j.config;
+                    A._shortResolved = true;
+                    A.code = cfg.code || A.shortK;
+                    A.dojang = cfg.dojang || "우리 도장";
+                    A.master = cfg.master || "";
+                    A.bandUrl = A.sanitizeUrl(cfg.band || "");
+                    A.phone = String(cfg.phone || "").replace(/[^0-9]/g, "").slice(0, 13);
+                    A.chatUrl = A.sanitizeUrl(cfg.chat || "");
+                    A.thumbUrl = A.sanitizeUrl(cfg.thumbUrl || "");
+                    A.scenePhotos = (cfg.photos && typeof cfg.photos === "object") ? cfg.photos : {};
+                    A.hasAnyPhotos = Object.keys(A.scenePhotos).some(function (k) { return Boolean(A.scenePhotos[k]); });
+
+                    if (Array.isArray(j.cues) && j.cues.length > 0) {
+                        CUES = j.cues;
+                        if (Array.isArray(j.warmKeywords)) WARM_KEYWORDS = j.warmKeywords;
+                        recomputeCueTimings();
+                    }
+
+                    document.getElementById("coverDojang").textContent = A.dojang;
+                    document.getElementById("envStampFrom").textContent = "From. " + A.dojang + (A.master ? " · " + A.master : "");
+                    updateSignatureTexts();
+                    var photoSlot = document.getElementById("photoStageSlot");
+                    var storyArea = document.getElementById("storyArea");
+                    if (photoSlot) photoSlot.classList.toggle("hidden", !A.hasAnyPhotos);
+                    if (storyArea) storyArea.classList.toggle("has-photos", Boolean(A.hasAnyPhotos));
+                    var thumbBanner = document.getElementById("arriveThumbBanner");
+                    var thumbImg = document.getElementById("arriveThumbImg");
+                    if (A.thumbUrl && thumbBanner && thumbImg) {
+                        thumbImg.src = A.thumbUrl;
+                        thumbBanner.classList.remove("hidden");
+                    }
+                    var arrStg = document.getElementById("arriveStage");
+                    if (arrStg) arrStg.classList.toggle("has-thumb", Boolean(A.thumbUrl));
+                    preloadAllScenePhotos();
+                    renderFullModal();
+                    return true;
+                }).catch(function () {
+                    if (tm) clearTimeout(tm);
+                    shortResolvePromise = null;
+                    return false;
+                });
+                return shortResolvePromise;
+            }
+
             function loadRemoteScriptIfNeeded() {
+                if (A.isShortLink && !A._shortResolved) return resolveShortLinkIfNeeded();
                 if (!A.serverlessThin || CUES.length > 0) return Promise.resolve(true);
                 if (remoteScriptPromise) return remoteScriptPromise;
                 var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
@@ -2389,6 +2519,7 @@
             }
 
             function showEndCard() {
+                trackLetterEvent("complete");
                 var endEl = document.getElementById("endCard");
                 var wasHidden = endEl.classList.contains("hidden");
                 endEl.classList.remove("hidden");
@@ -2538,7 +2669,8 @@
                     initFilmCanvas();
                     preloadAllScenePhotos();
                     renderFullModal();
-                    if (A.serverlessThin && !CUES.length) { loadRemoteScriptIfNeeded(); }
+                    if (A.isShortLink && !A._shortResolved) { resolveShortLinkIfNeeded(); }
+                    else if (A.serverlessThin && !CUES.length) { loadRemoteScriptIfNeeded(); }
                 }
             }
 
@@ -2556,6 +2688,7 @@
                     });
                     return;
                 }
+                trackLetterEvent("open");
                 playPiano(392, 0, 1.8, 0.22); playPiano(587.33, 0.2, 2.0, 0.22); playPiano(659.25, 0.42, 2.4, 0.2);
                 startBgm();
                 document.getElementById("envTrigger").classList.add("opening");
@@ -2961,6 +3094,54 @@
                 }
             });
 
+            // [💎 V29 5순위] 인앱 학부모 감동 답장 즉시 전송 (카톡/문자 이탈 없이 원클릭 제출)
+            var sendInAppBtn = document.getElementById("sendReplyInAppBtn");
+            if (sendInAppBtn) {
+                sendInAppBtn.addEventListener("click", function () {
+                    var body = document.getElementById("replyBodyInput").value.trim();
+                    var sender = document.getElementById("replySenderName").value.trim();
+                    if (!body) { toast("❗ 관장님께 전할 감사 한 줄을 입력해 주세요."); return; }
+                    if (!A.workerUrl || !A.code) {
+                        toast("⚠️ 전송할 도장 정보를 확인할 수 없습니다. 아래 공유 버튼을 이용해 주세요.");
+                        return;
+                    }
+                    var btn = this;
+                    btn.disabled = true;
+                    btn.textContent = "💌 관장님 답장함으로 전송 중...";
+                    fetch(A.workerUrl, {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                            taskType: "letter_submit_reply",
+                            campaignId: A.campaignId,
+                            code: A.code,
+                            senderName: sender || "익명 학부모님",
+                            message: body
+                        })
+                    }).then(function (r) {
+                        if (!r || !r.ok) throw new Error("REPLY_HTTP");
+                        return r.json();
+                    }).then(function (j) {
+                        btn.disabled = false;
+                        if (j && j.ok) {
+                            btn.textContent = "✅ 관장님 답장함에 전달 완료!";
+                            playPiano(523.25, 0, 1.2, 0.2); playPiano(659.25, 0.14, 1.4, 0.2);
+                            toast("💌 따뜻한 감사 답장이 관장님 답장함에 바로 도착했습니다!");
+                            setTimeout(function () {
+                                btn.textContent = "✨ 관장님 답장함으로 바로 보내기 (가장 간편 · 즉시 전달)";
+                                document.getElementById("replyModal").classList.add("hidden");
+                            }, 1300);
+                        } else {
+                            throw new Error("REPLY_FAIL");
+                        }
+                    }).catch(function () {
+                        btn.disabled = false;
+                        btn.textContent = "✨ 관장님 답장함으로 바로 보내기 (가장 간편 · 즉시 전달)";
+                        toast("⚠️ 일시적 네트워크 지연입니다. 아래 문자/카톡 버튼으로 보내실 수 있습니다.");
+                    });
+                });
+            }
+
             // 6. DIRECTOR PORTAL LOGIC (V18 2단 저장소 격리 + Fail-Closed + 유령 미리보기 차단 + sv=2 서명)
             var activeMember = null;
             var activePwdHash = "";
@@ -3325,7 +3506,7 @@
 
                 if (!activePwdHash || A.isSimMode || !A.workerUrl) return;
                 if (cloudSyncTimer) { clearTimeout(cloudSyncTimer); cloudSyncTimer = null; }
-                scheduleServerHmacPrefetch(immediateCloud === true);
+                if (typeof scheduleServerHmacPrefetch === "function") scheduleServerHmacPrefetch(immediateCloud === true);
                 if (immediateCloud === true) {
                     pushDirFormToCloudNow();
                 } else {
@@ -3401,6 +3582,75 @@
                     if (!activeMember || activeMember.code !== code) return;
                     setCloudSyncBadge("💾 이 기기 저장소 사용 중", "#a7f3d0");
                 });
+            }
+
+            // [💎 V29 5순위] 관장님 실시간 열람 통계 & 학부모 감동 답장함 로더
+            function escHtmlSafe(s) {
+                return String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+            }
+
+            function renderDirStatsAndReplies(stats, replies) {
+                var opens = Math.max(0, parseInt(stats && stats.opens, 10) || 0);
+                var completes = Math.max(0, parseInt(stats && stats.completes, 10) || 0);
+                var rate = opens > 0 ? Math.min(100, Math.round((completes / opens) * 100)) : 0;
+                var list = Array.isArray(replies) ? replies : [];
+
+                var elO = document.getElementById("dirStatOpens");
+                var elR = document.getElementById("dirStatRate");
+                var elC = document.getElementById("dirStatReplyCnt");
+                var elL = document.getElementById("dirRepliesList");
+                if (elO) elO.textContent = opens + "명";
+                if (elR) elR.textContent = opens > 0 ? (rate + "% (" + completes + ")") : "0%";
+                if (elC) elC.textContent = list.length + "건";
+                if (elL) {
+                    if (!list.length) {
+                        elL.innerHTML = '<div style="text-align:center;padding:8px;color:#94a3b8;font-size:11px;">아직 도착한 인앱 답장이 없습니다. 편지를 보내시면 학부모님의 감사 답장이 이곳에 모입니다.</div>';
+                    } else {
+                        elL.innerHTML = list.map(function (it) {
+                            var dt = it.at ? String(it.at).slice(5, 16).replace("T", " ") : "";
+                            return '<div style="padding:8px 10px;border-radius:10px;background:rgba(255,248,235,0.06);border:1px solid rgba(232,188,128,0.22);">' +
+                                '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:3px;">' +
+                                    '<span style="font-weight:900;color:#fde68a;font-size:11px;">💌 ' + escHtmlSafe(it.sender || "익명 학부모님") + '</span>' +
+                                    '<span style="font-size:10px;color:#94a3b8;">' + escHtmlSafe(dt) + '</span>' +
+                                '</div>' +
+                                '<div style="color:#fdf4e3;line-height:1.5;word-break:keep-all;">' + escHtmlSafe(it.msg) + '</div>' +
+                            '</div>';
+                        }).join("");
+                    }
+                }
+            }
+
+            function loadDirStatsAndReplies(manualClick) {
+                if (!activeMember || !activeMember.code || !A.workerUrl) return;
+                if (!activePwdHash && !A.isSimMode) return;
+                var btn = document.getElementById("refreshStatsBtn");
+                if (btn) { btn.disabled = true; btn.textContent = "⏳ 조회중"; }
+                fetch(A.workerUrl, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        taskType: "letter_get_stats",
+                        code: activeMember.code,
+                        pwdHash: activePwdHash || "sim",
+                        campaignId: A.campaignId
+                    })
+                }).then(function (r) {
+                    if (!r || !r.ok) throw new Error("STATS_HTTP");
+                    return r.json();
+                }).then(function (j) {
+                    if (btn) { btn.disabled = false; btn.textContent = "🔄 새로고침"; }
+                    if (j && j.ok) {
+                        renderDirStatsAndReplies(j.stats, j.replies);
+                        if (manualClick) toast("📊 최신 열람 통계와 학부모 답장함을 불러왔습니다!");
+                    }
+                }).catch(function () {
+                    if (btn) { btn.disabled = false; btn.textContent = "🔄 새로고침"; }
+                });
+            }
+
+            var refStatsBtn = document.getElementById("refreshStatsBtn");
+            if (refStatsBtn) {
+                refStatsBtn.addEventListener("click", function () { loadDirStatsAndReplies(true); });
             }
 
             function syncThumbUi() {
@@ -3767,45 +4017,53 @@
                     onDone(longUrl, false);
                     return;
                 }
-                var cache = getShortCacheMap();
-                if (cache[longUrl]) {
-                    onDone(cache[longUrl], true);
+                var info = collectLinkSignParams();
+                if (!info || !A.workerUrl || (!activePwdHash && !A.isSimMode)) {
+                    onDone(longUrl, false);
                     return;
                 }
+                var photosObj = {};
+                if (A.allowDirPhotos) {
+                    for (var pi = 0; pi < A.photoKeys.length; pi++) {
+                        var pk = A.photoKeys[pi];
+                        var pItem = dirCustomPhotos[pk];
+                        if (pItem && pItem.status === "ok" && pItem.shareUrl) photosObj[pk] = pItem.shareUrl;
+                    }
+                }
+                var thumbFinal = (A.allowDirThumb && dirCustomThumb.status === "ok" && dirCustomThumb.shareUrl) ? dirCustomThumb.shareUrl : "";
+                var base = (window.location.protocol === "http:" || window.location.protocol === "https:") && window.location.pathname.indexOf("srcdoc") === -1
+                    ? (window.location.origin + window.location.pathname)
+                    : "https://bh-master.github.io/byeolha-letter27.01/";
 
-                var cbName = "__bhShortCb_" + Date.now();
-                var finished = false;
-                var timer = setTimeout(function () {
-                    if (finished) return;
-                    finished = true;
-                    try { delete window[cbName]; } catch (e) {}
-                    onDone(longUrl, false);
-                }, 3500);
-
-                window[cbName] = function (resp) {
-                    if (finished) return;
-                    finished = true;
-                    clearTimeout(timer);
-                    try { delete window[cbName]; } catch (e) {}
-                    if (resp && resp.shorturl && /^https?:\/\//i.test(resp.shorturl)) {
-                        saveShortCache(longUrl, resp.shorturl);
-                        onDone(resp.shorturl, true);
+                fetch(A.workerUrl, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        taskType: "letter_create_short",
+                        campaignId: A.campaignId,
+                        code: info.code,
+                        pwdHash: activePwdHash || "sim",
+                        dojang: info.dojang,
+                        master: document.getElementById("dirMasterInput").value.trim() || (activeMember && activeMember.master) || "",
+                        band: info.band,
+                        phone: info.phone,
+                        chat: info.chat,
+                        thumbUrl: thumbFinal,
+                        photos: photosObj
+                    })
+                }).then(function (r) {
+                    if (!r || !r.ok) throw new Error("SHORT_HTTP");
+                    return r.json();
+                }).then(function (j) {
+                    if (j && j.ok && j.k && j.s) {
+                        var shortUrl = base + "?k=" + encodeURIComponent(j.k) + "&s=" + encodeURIComponent(j.s);
+                        onDone(shortUrl, true);
                     } else {
                         onDone(longUrl, false);
                     }
-                };
-
-                var sc = document.createElement("script");
-                sc.async = true;
-                sc.src = "https://is.gd/create.php?format=json&callback=" + cbName + "&url=" + encodeURIComponent(longUrl);
-                sc.onerror = function () {
-                    if (finished) return;
-                    finished = true;
-                    clearTimeout(timer);
-                    try { delete window[cbName]; } catch (e) {}
+                }).catch(function () {
                     onDone(longUrl, false);
-                };
-                document.head.appendChild(sc);
+                });
             }
 
             function buildShareTextWithUrl(targetUrl) {
@@ -3984,7 +4242,7 @@
                     document.getElementById("authFeedback").classList.add("hidden");
                     document.getElementById("dirWelcomeText").textContent = effectiveRec.dojang + (effectiveRec.master ? " (" + effectiveRec.master + " 관장님)" : "") + " 인증 완료";
                     box.classList.remove("hidden");
-                    if (activePwdHash) { syncDirFormFromCloud(effectiveRec.code, effectiveRec); scheduleServerHmacPrefetch(true); }
+                    if (activePwdHash) { syncDirFormFromCloud(effectiveRec.code, effectiveRec); scheduleServerHmacPrefetch(true); loadDirStatsAndReplies(false); }
                     else { saveDirForm(); }
                     toast("✅ " + effectiveRec.dojang + " 정회원 인증 완료! (캠페인 " + A.campaignId + " 격리됨)");
                 };
@@ -4096,7 +4354,8 @@
                 document.getElementById("authFeedback").classList.add("hidden");
                 document.getElementById("dirWelcomeText").textContent = "별하가람합기월드 (정규화 관장님) 시뮬레이터 체험 인증 완료";
                 document.getElementById("dirUnlockedBox").classList.remove("hidden");
-                toast("🧪 V18 2단 격리 저장소 및 사진 확정 폼이 열렸습니다!");
+                loadDirStatsAndReplies(false);
+                toast("🧪 V29 열람통계 · 인앱 답장함 · 세로사진 블러 폼이 열렸습니다!");
             });
 
             function copySafe(txt, customToast) {
