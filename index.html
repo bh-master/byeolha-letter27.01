@@ -731,6 +731,107 @@
             color: #7c2d12 !important;
             box-shadow: 0 0 0 1px rgba(154, 52, 18, 0.25);
         }
+
+        /* ===== [📱 V26 2순위 P0 모바일 짤림 방지 레이아웃 최적화] ===== */
+        @media (max-width: 559px) {
+            .cinema-box {
+                height: 100dvh !important;
+                max-height: 100dvh !important;
+                min-height: 100dvh !important;
+            }
+        }
+        .player-stage {
+            padding: max(16px, env(safe-area-inset-top, 14px)) 16px calc(38px + env(safe-area-inset-bottom, 0px)) !important;
+        }
+        .arrive-stage {
+            padding: max(20px, env(safe-area-inset-top, 16px)) 20px calc(42px + env(safe-area-inset-bottom, 0px)) !important;
+            overflow-y: auto;
+        }
+        .story-area {
+            justify-content: flex-start !important;
+            padding: 6px 2px 8px !important;
+            -webkit-overflow-scrolling: touch;
+        }
+        .story-area .sub-box {
+            margin-top: auto;
+            margin-bottom: auto;
+            min-height: 0 !important;
+            padding: 4px 4px 8px !important;
+        }
+        .photo-stage-slot {
+            max-height: clamp(136px, 24dvh, 192px) !important;
+            margin-bottom: 10px !important;
+        }
+        /* 대표 썸네일 등록 시 첫 화면 봉투·간격 자동 축소 (버튼 짤림 0%) */
+        .arrive-stage.has-thumb .arrive-thumb-banner {
+            max-width: 244px !important;
+            margin: 4px 0 6px !important;
+        }
+        .arrive-stage.has-thumb .env-wrap {
+            width: 222px !important;
+            height: 156px !important;
+            margin: 8px 0 12px !important;
+        }
+        .arrive-stage.has-thumb .env-sheet {
+            height: 122px !important;
+            padding: 12px 10px !important;
+        }
+        .arrive-stage.has-thumb .env-flap {
+            height: 86px !important;
+        }
+        .arrive-stage.has-thumb .env-seal {
+            top: 76px !important;
+            width: 38px !important;
+            height: 38px !important;
+            font-size: 12px !important;
+        }
+        /* 긴 문단(5~7줄) 자동 폰트·줄간격 축소 (자막 위아래 짤림 0%) */
+        .sub-main.dense-sub {
+            font-size: clamp(14.5px, 3.8vw, 16.5px) !important;
+            line-height: 1.76 !important;
+        }
+        .sub-main.ultra-dense-sub {
+            font-size: clamp(13.5px, 3.5vw, 15.2px) !important;
+            line-height: 1.62 !important;
+        }
+        .sub-main.ultra-dense-sub .reveal-spacer {
+            height: 7px !important;
+        }
+        .sub-main.ultra-dense-sub .reveal-line {
+            margin-bottom: 1px !important;
+        }
+        /* 카톡 인앱 브라우저 · 아이폰 SE · 갤럭시 플립 등 작은 세로 화면 대응 */
+        @media (max-height: 690px) {
+            #coverDojang { font-size: 21px !important; margin-bottom: 4px !important; }
+            .arrive-stage > p { font-size: 12.5px !important; line-height: 1.55 !important; }
+            .env-wrap { width: 230px !important; height: 162px !important; margin: 10px 0 14px !important; }
+            .env-sheet { height: 128px !important; padding: 12px 10px !important; }
+            .env-flap { height: 88px !important; }
+            .env-seal { top: 79px !important; width: 38px !important; height: 38px !important; font-size: 12px !important; }
+            .arrive-stage.has-thumb .arrive-thumb-banner { max-width: 210px !important; }
+            .arrive-stage.has-thumb .env-wrap { width: 196px !important; height: 138px !important; margin: 6px 0 10px !important; }
+            .arrive-stage.has-thumb .env-sheet { height: 106px !important; padding: 9px 8px !important; }
+            .arrive-stage.has-thumb .env-flap { height: 74px !important; }
+            .arrive-stage.has-thumb .env-seal { top: 67px !important; width: 34px !important; height: 34px !important; font-size: 11px !important; }
+            #openEnvBtn { padding: 12px 24px !important; font-size: 13.5px !important; }
+            .photo-stage-slot { max-height: clamp(118px, 21dvh, 158px) !important; margin-bottom: 8px !important; }
+            .chapter-bar { margin-bottom: 10px !important; font-size: 10px !important; }
+            .sub-main { font-size: clamp(14.5px, 3.85vw, 16.5px) !important; line-height: 1.85 !important; }
+            .sub-main.dense-sub { font-size: clamp(13.8px, 3.6vw, 15.5px) !important; line-height: 1.66 !important; }
+            .sub-main.ultra-dense-sub { font-size: clamp(12.8px, 3.35vw, 14.2px) !important; line-height: 1.54 !important; }
+            .dock { gap: 6px !important; padding-top: 6px !important; }
+            .hud-btn { padding: 5px 9px !important; font-size: 10.5px !important; }
+        }
+        @media (max-height: 580px) {
+            .arrive-stage.has-thumb .arrive-thumb-banner { max-width: 175px !important; }
+            .env-wrap { width: 190px !important; height: 134px !important; margin: 6px 0 10px !important; }
+            .env-sheet { height: 102px !important; padding: 8px 6px !important; }
+            .env-flap { height: 72px !important; }
+            .env-seal { top: 65px !important; width: 32px !important; height: 32px !important; }
+            .photo-stage-slot { max-height: 112px !important; margin-bottom: 6px !important; }
+            .chapter-bar { margin-bottom: 6px !important; }
+            .sub-main.ultra-dense-sub { font-size: 12.5px !important; line-height: 1.48 !important; }
+        }
         /* ===== [/V23 BROADCAST MASTER UPGRADE CSS] ===== */
 
     </style>
@@ -2256,7 +2357,11 @@
                     var mainEl = document.getElementById("subMain");
                     mainEl.classList.toggle("climax", Boolean(c.climax));
                     var built = buildMistRevealHtml(c.txt);
+                    mainEl.classList.toggle("dense-sub", built.lineCount >= 5 && built.lineCount <= 6);
+                    mainEl.classList.toggle("ultra-dense-sub", built.lineCount >= 7);
                     mainEl.innerHTML = built.html;
+                    var stArea = document.getElementById("storyArea");
+                    if (stArea) stArea.scrollTop = 0;
 
                     var sg = document.getElementById("subSign");
                     if (c.isFinal) {
@@ -2308,7 +2413,6 @@
 
             function jumpToCueIndex(targetIdx) {
                 if (!CUES.length || !CUE_RANGES.length) return;
-                 if (!CUES.length || !CUE_RANGES.length) return;
                 targetIdx = Math.max(0, Math.min(CUES.length - 1, targetIdx));
                 var startSec = CUE_RANGES[targetIdx].startSec + 0.05;
                 bgmElapsed = startSec;
@@ -2415,6 +2519,8 @@
                     } else {
                         thumbBanner.classList.add("hidden");
                     }
+                    var arrStg = document.getElementById("arriveStage");
+                    if (arrStg) arrStg.classList.toggle("has-thumb", Boolean(A.thumbUrl));
 
                     filmMode = "arrive";
                     initFilmCanvas();
