@@ -161,9 +161,7 @@
             } else if (rawCode || rawDojang || rawSig) {
                 var isSigValid = false;
                 if (rawCode && rawDojang) {
-                    if (rawSig === "__sim_valid__") {
-                        isSigValid = true;
-                    } else if (rawSv === "2") {
+                    if (rawSv === "2") {
                         isSigValid = Boolean(rawSig && rawSig === computeSigV2({
                             code: rawCode, dojang: rawDojang, master: rawMaster,
                             band: rawBand, phone: rawPhone, chat: rawChat, packedImgs: packedImgs
@@ -676,32 +674,28 @@
             background: radial-gradient(ellipse at 50% 42%, rgba(255, 224, 168, 0.08) 0%, rgba(20, 10, 5, 0.44) 100%);
         }
 
-        @keyframes hlBrushGrow {
-            0%   { transform: scaleX(0); opacity: 0; }
-            100% { transform: scaleX(1); opacity: 1; }
+        /* [1순위 P0 모바일 완치] 멀티라인 줄바꿈 시에도 모든 줄에 골드 밑줄·후광이 자연스럽게 이어지도록 inline + box-decoration-break: clone 적용 */
+        @keyframes hlInlineBrush {
+            0%   { background-size: 0% 100%, 0% 2px; }
+            100% { background-size: 100% 100%, 100% 2px; }
         }
         .warm-hl {
-            position: relative;
-            display: inline-block;
-            padding: 0 4px;
-            margin: 0 1px;
-            font-size: 1.07em;
+            display: inline !important;
+            -webkit-box-decoration-break: clone;
+            box-decoration-break: clone;
+            padding: 1px 4px 3px;
+            font-size: 1.05em;
             font-weight: 700;
             color: #fff2c6 !important;
-            background: linear-gradient(180deg, rgba(255, 214, 130, 0) 56%, rgba(245, 178, 76, 0.24) 100%);
-            border-radius: 5px;
+            border-radius: 4px;
+            background-image:
+                linear-gradient(180deg, rgba(255, 214, 130, 0) 54%, rgba(245, 178, 76, 0.24) 100%),
+                linear-gradient(90deg, rgba(255, 220, 145, 0.28), #ffe094 50%, rgba(255, 220, 145, 0.28));
+            background-repeat: no-repeat, no-repeat;
+            background-position: left bottom, left bottom;
+            background-size: 100% 100%, 100% 2px;
+            animation: hlInlineBrush 1.05s cubic-bezier(0.22, 1, 0.36, 1) 0.4s both;
             text-shadow: 0 0 14px rgba(255, 212, 128, 0.68), 0 0 28px rgba(235, 152, 62, 0.42), 0 2px 12px rgba(10, 5, 2, 0.95) !important;
-        }
-        .warm-hl::after {
-            content: "";
-            position: absolute;
-            left: 2px; right: 2px; bottom: 2px;
-            height: 2px;
-            border-radius: 9999px;
-            background: linear-gradient(90deg, rgba(255,220,145,0.2), #ffe094 50%, rgba(255,220,145,0.2));
-            box-shadow: 0 0 10px rgba(255, 210, 120, 0.85);
-            transform-origin: left center;
-            animation: hlBrushGrow 1.1s cubic-bezier(0.22, 1, 0.36, 1) 0.45s both;
         }
         .sub-main.climax {
             font-size: clamp(17px, 4.5vw, 19.5px) !important;
@@ -1766,9 +1760,9 @@
                 return remoteScriptPromise;
             }
 
-            // 4. [V24] CINEMA CONCERT GRAND PIANO + SOLO CELLO + 8-BAR ORCHESTRA OST ENGINE
+            // 4. [V25 P0] CINEMA CONCERT GRAND PIANO + SOLO CELLO + INSTANT SUSPEND/FADE OST ENGINE
             var audioCtx = null, masterBus = null, dryBus = null, reverbSend = null, bgmTimer = null;
-            var hammerNoiseBuf = null;
+            var bgmPauseTimer = null, bgmCycleEndCtxTime = 0, hammerNoiseBuf = null;
             var isMuted = false, isPaused = false;
             var playToken = 0, rafId = null, curCue = -1, lastPhotoSrc = "";
             var cueFadeTimer = null, photoSwapTimer = null;
@@ -1864,11 +1858,17 @@
                         masterBus.connect(audioCtx.destination);
                     }
                 }
-                if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+                if (audioCtx && audioCtx.state === "suspended" && !isMuted) {
+                    audioCtx.resume().catch(function () {});
+                    if (masterBus && masterBus.gain.value < 0.05) {
+                        masterBus.gain.cancelScheduledValues(audioCtx.currentTime);
+                        masterBus.gain.setValueAtTime(0.0001, audioCtx.currentTime);
+                        masterBus.gain.linearRampToValueAtTime(0.54, audioCtx.currentTime + 0.35);
+                    }
+                }
                 return audioCtx;
             }
 
-            // [V24] 콘서트 펠트 그랜드 피아노 (더블 스트링 공명 + 펠트 해머 타격음 + 미세 루바토 휴머나이징)
             function playPiano(freq, off, dur, vel) {
                 if (isMuted) return;
                 var ctx = ensureCtx();
@@ -1935,7 +1935,6 @@
                 o1a.stop(t + dur + 0.08); o1b.stop(t + dur + 0.08); o2.stop(t + dur + 0.08); o3.stop(t + dur + 0.08);
             }
 
-            // [V24] 애절하고 따뜻한 솔로 첼로 리드 선율 (표현력 있는 활 어택 + 비브라토)
             function playSoloCello(freq, off, dur, vel) {
                 if (isMuted) return;
                 var ctx = ensureCtx();
@@ -1983,7 +1982,6 @@
                 o1.stop(t + dur + 0.1); o2.stop(t + dur + 0.1); vib.stop(t + dur + 0.1);
             }
 
-            // [V24] 4성부 오케스트라 벨벳 스트링 앙상블
             function playStringPad(freqs, off, dur, vel) {
                 if (isMuted) return;
                 var ctx = ensureCtx();
@@ -2020,15 +2018,16 @@
                 lfo.start(t); lfo.stop(t + dur + 0.14);
             }
 
-            // [V24] 맑은 하프·셀레스타 스파클
             function playHarpPluck(freq, off, vel) {
                 playPiano(freq, off, 2.2, Math.min(0.085, vel || 0.055));
             }
 
-            // [V24] 8마디(28.8초) 비반복 서정 영화 OST 풀 프로그레션
             var ostBarCycle = 0;
             function scheduleCinemaOst() {
                 if (isMuted) return;
+                var ctx = ensureCtx();
+                if (!ctx) return;
+                bgmCycleEndCtxTime = ctx.currentTime + 28.8;
                 ostBarCycle++;
                 var alt = (ostBarCycle % 2 === 0);
 
@@ -2084,14 +2083,67 @@
                 }
             }
 
+            // [1순위 P0 완치] 일시정지/재개 시 겹침 없이 이어서 재생 + 0.35초 부드러운 페이드인
             function startBgm() {
-                stopBgm();
+                if (bgmPauseTimer) { clearTimeout(bgmPauseTimer); bgmPauseTimer = null; }
+                if (bgmTimer) { clearInterval(bgmTimer); bgmTimer = null; }
                 if (isMuted) return;
-                ensureCtx();
-                scheduleCinemaOst();
-                bgmTimer = setInterval(function () { if (!isMuted) scheduleCinemaOst(); }, 28800);
+                var ctx = ensureCtx();
+                if (!ctx) return;
+                if (masterBus) {
+                    var now = ctx.currentTime;
+                    masterBus.gain.cancelScheduledValues(now);
+                    masterBus.gain.setValueAtTime(Math.max(0.0001, masterBus.gain.value), now);
+                    masterBus.gain.linearRampToValueAtTime(0.54, now + 0.35);
+                }
+                if (ctx.currentTime >= bgmCycleEndCtxTime - 0.6) {
+                    scheduleCinemaOst();
+                }
+                bgmTimer = setInterval(function () {
+                    if (!isMuted && !isPaused && audioCtx && audioCtx.state === "running" && audioCtx.currentTime >= bgmCycleEndCtxTime - 0.8) {
+                        scheduleCinemaOst();
+                    }
+                }, 1000);
             }
-            function stopBgm() { if (bgmTimer) { clearInterval(bgmTimer); bgmTimer = null; } }
+
+            // [1순위 P0 완치] 일시정지/음소거 시 0.35초 페이드아웃 후 audioCtx.suspend()로 즉시 정지 (28초 잔류 0%)
+            function stopBgm() {
+                if (bgmTimer) { clearInterval(bgmTimer); bgmTimer = null; }
+                if (bgmPauseTimer) { clearTimeout(bgmPauseTimer); bgmPauseTimer = null; }
+                if (audioCtx && masterBus) {
+                    try {
+                        var now = audioCtx.currentTime;
+                        masterBus.gain.cancelScheduledValues(now);
+                        masterBus.gain.setValueAtTime(Math.max(0.0001, masterBus.gain.value), now);
+                        masterBus.gain.linearRampToValueAtTime(0.0001, now + 0.32);
+                    } catch (e) {}
+                    bgmPauseTimer = setTimeout(function () {
+                        if (audioCtx && audioCtx.state === "running" && (isPaused || isMuted)) {
+                            audioCtx.suspend().catch(function () {});
+                        }
+                    }, 350);
+                }
+            }
+
+            // [엔딩 여운] 영상 완료 시 3초 부드러운 페이드아웃 후 정지
+            function fadeOutBgmEnding() {
+                if (bgmTimer) { clearInterval(bgmTimer); bgmTimer = null; }
+                if (bgmPauseTimer) { clearTimeout(bgmPauseTimer); bgmPauseTimer = null; }
+                bgmCycleEndCtxTime = 0;
+                if (audioCtx && masterBus) {
+                    try {
+                        var now = audioCtx.currentTime;
+                        masterBus.gain.cancelScheduledValues(now);
+                        masterBus.gain.setValueAtTime(Math.max(0.0001, masterBus.gain.value), now);
+                        masterBus.gain.linearRampToValueAtTime(0.0001, now + 3.0);
+                    } catch (e) {}
+                    bgmPauseTimer = setTimeout(function () {
+                        if (audioCtx && audioCtx.state === "running" && !bgmTimer) {
+                            audioCtx.suspend().catch(function () {});
+                        }
+                    }, 3100);
+                }
+            }
 
             function fmtTime(s) {
                 if (!isFinite(s) || s < 0) s = 0;
@@ -2256,6 +2308,7 @@
 
             function jumpToCueIndex(targetIdx) {
                 if (!CUES.length || !CUE_RANGES.length) return;
+                 if (!CUES.length || !CUE_RANGES.length) return;
                 targetIdx = Math.max(0, Math.min(CUES.length - 1, targetIdx));
                 var startSec = CUE_RANGES[targetIdx].startSec + 0.05;
                 bgmElapsed = startSec;
@@ -2291,7 +2344,7 @@
                         bgmElapsed = (performance.now() - bgmStartMs) / 1000;
                         var r = Math.min(1, bgmElapsed / BGM_DUR);
                         syncRatio(r, bgmElapsed, BGM_DUR);
-                        if (r >= 1) { showEndCard(); return; }
+                        if (r >= 1) { showEndCard(); fadeOutBgmEnding(); return; }
                     }
                     rafId = requestAnimationFrame(step);
                 }
@@ -3415,7 +3468,7 @@
             }
 
             function buildShareTextWithUrl(targetUrl) {
-                return "✉️ 어느 새벽, 우리 아이들을 생각하며 적은 영상편지가 도착했습니다.\n\n소리를 켜고 [" + activeMember.dojang + "]에서 띄운 편지 봉투를 열어보세요 👇\n" + targetUrl;
+                return "✉️ 아이들이 모두 돌아간 불 꺼진 도장에서 진심을 담아 띄운 영상편지가 도착했습니다.\n\n소리를 켜고 [" + activeMember.dojang + "]에서 띄운 편지 봉투를 열어보세요 👇\n" + targetUrl;
             }
 
             // =================================================================
@@ -3790,7 +3843,7 @@
                 }
 
                 shortenUrlAuto(url, function (finalUrl) {
-                    var txt = "✉️ 어느 새벽, 우리 아이들을 생각하며 적은 영상편지가 도착했습니다.\n소리를 켜고 [" + activeMember.dojang + "]에서 띄운 편지 봉투를 열어보세요 👇";
+                    var txt = "✉️ 아이들이 모두 돌아간 불 꺼진 도장에서 진심을 담아 띄운 영상편지가 도착했습니다.\n소리를 켜고 [" + activeMember.dojang + "]에서 띄운 편지 봉투를 열어보세요 👇";
                     if (navigator.share) {
                         navigator.share({ title: "[" + activeMember.dojang + "] " + A.defaultOgTitle, text: txt, url: finalUrl }).catch(function () { copySafe(buildShareTextWithUrl(finalUrl)); });
                     } else {
