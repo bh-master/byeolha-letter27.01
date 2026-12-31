@@ -168,6 +168,8 @@
                 if (rawCode && rawDojang) {
                     if (rawSv === "3") {
                         isSigValid = Boolean(rawSig && /^[0-9a-f]{16}$/i.test(rawSig));
+                    } else if (rawSv === "3") {
+                        isSigValid = Boolean(rawSig && /^[0-9a-f]{8,64}$/i.test(rawSig));
                     } else if (rawSv === "2") {
                         isSigValid = Boolean(rawSig && rawSig === computeSigV2({
                             code: rawCode, dojang: rawDojang, master: rawMaster,
@@ -181,6 +183,7 @@
             }
 
             window.__BH_APP__ = {
+                hotfixVer: "BYULHA_LETTER_V25_HOTFIX",
                 campaignId: CAMPAIGN_ID,
                 mode: mode,
                 isSimMode: false,
@@ -1441,8 +1444,62 @@
             }
 
             var canarySentMap = {};
+            // [🔒 V25 HOTFIX: 네이버 밴드·카카오·SNS 링크 미리보기 봇 오탐 차단]
+            function isLinkPreviewBotEnv() {
+                var ua = String(navigator.userAgent || "");
+                return /Yeti|Naver|Daum|Kakao|kakaotalk-scrap|facebookexternalhit|Facebot|Twitterbot|Slackbot|Discordbot|LinkedInBot|WhatsApp|TelegramBot|Googlebot|bingbot|crawler|spider/i.test(ua);
+            }
+
+            // [🔒 V25 HOTFIX: 관장님 인증 세션 토큰 & 비밀번호 해시 안전 보관기 (사진 업로드·미리보기 공용)]
+            var dirSessionTokenV25 = "";
+            var dirPwdHashV25 = "";
+            function saveDirSessionV25(code, tok, pHash) {
+                if (tok) dirSessionTokenV25 = String(tok).trim();
+                if (pHash) dirPwdHashV25 = String(pHash).trim().toLowerCase();
+                try {
+                    if (dirSessionTokenV25) sessionStorage.setItem("bh_letter_dir_tok_v25_" + String(code || "").toUpperCase(), dirSessionTokenV25);
+                } catch (e) {}
+            }
+            function getDirSessionTokenV25(code) {
+                if (dirSessionTokenV25) return dirSessionTokenV25;
+                try {
+                    var saved = sessionStorage.getItem("bh_letter_dir_tok_v25_" + String(code || (activeMember && activeMember.code) || A.code || "").toUpperCase()) || "";
+                    if (saved) { dirSessionTokenV25 = saved; return saved; }
+                } catch (e) {}
+                return "";
+            }
+            function ensureLetterDirectorTokenV25(forceRefresh) {
+                var code = String((activeMember && activeMember.code) || A.code || "").trim().toUpperCase();
+                if (!code || !A.workerUrl) return Promise.resolve("");
+                if (!forceRefresh) {
+                    var existing = getDirSessionTokenV25(code);
+                    if (existing) return Promise.resolve(existing);
+                }
+                if (!dirPwdHashV25) return Promise.resolve("");
+                var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+                var tm = ctrl ? setTimeout(function () { try { ctrl.abort(); } catch (e) {} }, 4500) : null;
+                return fetch(A.workerUrl, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ taskType: "issue_session", gymCode: code, code: code, pwdHash: dirPwdHashV25 }),
+                    signal: ctrl ? ctrl.signal : undefined
+                }).then(function (r) {
+                    if (tm) clearTimeout(tm);
+                    if (!r || !r.ok) return "";
+                    return r.json().then(function (d) {
+                        var tok = (d && (d.sessionToken || d.directorToken || d.token)) ? String(d.sessionToken || d.directorToken || d.token).trim() : "";
+                        if (tok) saveDirSessionV25(code, tok, dirPwdHashV25);
+                        return tok;
+                    }).catch(function () { return ""; });
+                }).catch(function () {
+                    if (tm) clearTimeout(tm);
+                    return "";
+                });
+            }
+
             function sendSilentCanary(reason, attemptedCode) {
                 if (!A.enableAiCopyGuard || A.isSimMode || !A.workerUrl) return;
+                if (reason === "LETTER_URL_TAMPERED" && (isLinkPreviewBotEnv() || A.isPreviewFromDirector)) return;
                 var key = String(reason || "UNKNOWN") + "|" + String(attemptedCode || "");
                 if (canarySentMap[key]) return;
                 canarySentMap[key] = true;
@@ -1952,56 +2009,84 @@
             }
 
             function loadRemoteScriptIfNeeded() {
-                if (A.isShortLink && !A._shortResolved) return resolveShortLinkIfNeeded();
                 if (!A.serverlessThin || CUES.length > 0) return Promise.resolve(true);
                 if (remoteScriptPromise) return remoteScriptPromise;
-                var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
-                var tm = ctrl ? setTimeout(function () { try { ctrl.abort(); } catch (e) {} }, 6500) : null;
-                remoteScriptPromise = fetch(A.workerUrl, {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({
-                        taskType: "letter_fetch_script",
-                        campaignId: A.campaignId,
-                        code: A.code,
-                        dojang: A.dojang,
-                        master: A.master,
-                        band: A.bandUrl,
-                        phone: A.phone,
-                        chat: A.chatUrl,
-                        packedImgs: A.packedImgs || "",
-                        sv: A.sv || "",
-                        sig: A.sig || "",
-                        pwdHash: (typeof activePwdHash === "string" && activePwdHash) ? activePwdHash : ""
-                    }),
-                    signal: ctrl ? ctrl.signal : undefined
-                }).then(function (r) {
-                    if (tm) clearTimeout(tm);
-                    if (r && r.status === 403) {
-                        return r.json().catch(function () { return {}; }).then(function (errJson) {
-                            showBlocked(
-                                "🔒 서버 보안 서명 검증에 실패한 링크입니다",
-                                (errJson && errJson.error) || "임의로 변조되었거나 사용이 중지된 도장 링크입니다."
-                            );
-                            throw new Error("FORBIDDEN_403");
-                        });
-                    }
-                    if (!r || !r.ok) throw new Error("HTTP_" + (r ? r.status : 0));
-                    return r.json();
-                }).then(function (j) {
-                    if (j && j.ok && Array.isArray(j.cues) && j.cues.length > 0) {
-                        CUES = j.cues;
-                        if (Array.isArray(j.warmKeywords)) WARM_KEYWORDS = j.warmKeywords;
-                        recomputeCueTimings();
-                        renderFullModal();
-                        return true;
-                    }
-                    throw new Error("EMPTY");
-                }).catch(function () {
-                    if (tm) clearTimeout(tm);
-                    remoteScriptPromise = null;
-                    return false;
-                });
+                // [🔒 V25 HOTFIX: 관장님 미리보기 진입 시 빈 sv/sig(SV0) 전송 원천 차단]
+                if (A.isPreviewFromDirector && (!A.sv || !A.sig) && A.code && A.dojang) {
+                    A.sv = "2";
+                    A.sig = A.computeSigV2({
+                        code: A.code, dojang: A.dojang, master: A.master || "",
+                        band: A.bandUrl || "", phone: A.phone || "", chat: A.chatUrl || "",
+                        packedImgs: A.packedImgs || ""
+                    });
+                }
+                var activeTok = getDirSessionTokenV25(A.code);
+                var sendFetchOnce = function (tokVal) {
+                    var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+                    var tm = ctrl ? setTimeout(function () { try { ctrl.abort(); } catch (e) {} }, 6500) : null;
+                    return fetch(A.workerUrl, {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                            taskType: "letter_fetch_script",
+                            campaignId: A.campaignId,
+                            code: A.code,
+                            gymCode: A.code,
+                            dojang: A.dojang,
+                            master: A.master,
+                            band: A.bandUrl,
+                            phone: A.phone,
+                            chat: A.chatUrl,
+                            packedImgs: A.packedImgs || "",
+                            sv: A.sv || "2",
+                            sig: A.sig || "",
+                            isPreview: Boolean(A.isPreviewFromDirector),
+                            sessionToken: tokVal || "",
+                            directorToken: tokVal || "",
+                            token: tokVal || "",
+                            pwdHash: A.isPreviewFromDirector ? (dirPwdHashV25 || "") : ""
+                        }),
+                        signal: ctrl ? ctrl.signal : undefined
+                    }).then(function (r) {
+                        if (tm) clearTimeout(tm);
+                        return r;
+                    }).catch(function (err) {
+                        if (tm) clearTimeout(tm);
+                        throw err;
+                    });
+                };
+
+                remoteScriptPromise = (A.isPreviewFromDirector && !activeTok ? ensureLetterDirectorTokenV25(false) : Promise.resolve(activeTok))
+                    .then(function (tok) { return sendFetchOnce(tok); })
+                    .then(function (r) {
+                        if (r && (r.status === 401 || r.status === 403) && A.isPreviewFromDirector && dirPwdHashV25) {
+                            return ensureLetterDirectorTokenV25(true).then(function (freshTok) { return sendFetchOnce(freshTok); });
+                        }
+                        return r;
+                    })
+                    .then(function (r) {
+                        if (!r || !r.ok) {
+                            if (r && (r.status === 401 || r.status === 403) && !A.isPreviewFromDirector && A.sv === "3") {
+                                showBlocked("🔒 링크 서명이 유효하지 않습니다", "임의로 수정되었거나 만료된 편지 링크입니다. 관장님께 새 링크를 요청해 주세요.");
+                            }
+                            throw new Error("HTTP_" + (r ? r.status : 0));
+                        }
+                        return r.json();
+                    })
+                    .then(function (j) {
+                        if (j && j.ok && Array.isArray(j.cues) && j.cues.length > 0) {
+                            CUES = j.cues;
+                            if (Array.isArray(j.warmKeywords)) WARM_KEYWORDS = j.warmKeywords;
+                            recomputeCueTimings();
+                            renderFullModal();
+                            return true;
+                        }
+                        throw new Error("EMPTY");
+                    })
+                    .catch(function () {
+                        remoteScriptPromise = null;
+                        return false;
+                    });
                 return remoteScriptPromise;
             }
 
@@ -3367,24 +3452,50 @@
                     pendingUploads++;
                     syncUploadLockUi();
                     var wb64 = dataUrl.replace(/^data:image\/[a-zA-Z]+;base64,/, "");
-                    var wCtrl = typeof AbortController !== "undefined" ? new AbortController() : null;
-                    var wTm = wCtrl ? setTimeout(function () { try { wCtrl.abort(); } catch (e) {} }, 12000) : null;
+                    var curCode = activeMember ? activeMember.code : "";
                     var wDone = false;
                     function wFin(url, ok, rsn) {
                         if (wDone) return;
                         wDone = true;
-                        if (wTm) clearTimeout(wTm);
                         pendingUploads = Math.max(0, pendingUploads - 1);
                         onDone(url, ok, rsn);
                         syncUploadLockUi();
                     }
-                    fetch(A.workerUrl, {
-                        method: "POST",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({ taskType: "letter_upload_img", code: activeMember ? activeMember.code : "", pwdHash: activePwdHash || "", image: wb64 }),
-                        signal: wCtrl ? wCtrl.signal : undefined
+                    function postImgOnce(tokVal) {
+                        var wCtrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+                        var wTm = wCtrl ? setTimeout(function () { try { wCtrl.abort(); } catch (e) {} }, 12000) : null;
+                        return fetch(A.workerUrl, {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({
+                                taskType: "letter_upload_img",
+                                code: curCode,
+                                gymCode: curCode,
+                                sessionToken: tokVal || "",
+                                directorToken: tokVal || "",
+                                token: tokVal || "",
+                                pwdHash: dirPwdHashV25 || "",
+                                image: wb64
+                            }),
+                            signal: wCtrl ? wCtrl.signal : undefined
+                        }).then(function (r) {
+                            if (wTm) clearTimeout(wTm);
+                            return r;
+                        }).catch(function (err) {
+                            if (wTm) clearTimeout(wTm);
+                            throw err;
+                        });
+                    }
+                    // [🔒 V25 HOTFIX: 토큰 없으면 즉시 발급 후 업로드 + 401 시 1회 자동 재시도]
+                    ensureLetterDirectorTokenV25(false).then(function (tok) {
+                        return postImgOnce(tok);
                     }).then(function (r) {
-                        if (!r.ok) throw new Error("HTTP_" + r.status);
+                        if (r && r.status === 401 && dirPwdHashV25) {
+                            return ensureLetterDirectorTokenV25(true).then(function (freshTok) { return postImgOnce(freshTok); });
+                        }
+                        return r;
+                    }).then(function (r) {
+                        if (!r || !r.ok) throw new Error("HTTP_" + (r ? r.status : 0));
                         return r.json();
                     }).then(function (j) {
                         if (j && j.ok && j.url) wFin(j.url, true, "OK");
@@ -3396,15 +3507,12 @@
                 }
                 pendingUploads++;
                 syncUploadLockUi();
-
                 var b64 = dataUrl.replace(/^data:image\/[a-zA-Z]+;base64,/, "");
                 var fd = new FormData();
                 fd.append("image", b64);
-
                 var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
                 var timerId = ctrl ? setTimeout(function () { try { ctrl.abort(); } catch (e) {} }, 12000) : null;
                 var settled = false;
-
                 function finish(url, ok, reason) {
                     if (settled) return;
                     settled = true;
@@ -3413,7 +3521,6 @@
                     onDone(url, ok, reason);
                     syncUploadLockUi();
                 }
-
                 fetch("https://api.imgbb.com/1/upload?key=" + encodeURIComponent(A.imgbbKey), {
                     method: "POST",
                     body: fd,
@@ -4134,21 +4241,30 @@
             }
 
             // [V18 Fail-Closed] 서버 정상 응답(ok===true)이 확인되지 않으면 절대 통과시키지 않음
-            function fetchGymAuthAndOverrideFromCloud(code) {
+            function fetchGymAuthAndOverrideFromCloud(code, enteredPwdHash) {
                 var wSafeCode = String(code || "").replace(/[.#$\[\]\/]/g, "_").trim().toUpperCase();
                 if (A.serverlessThin && A.workerUrl && wSafeCode) {
                     var aCtrl = typeof AbortController !== "undefined" ? new AbortController() : null;
-                    var aTm = aCtrl ? setTimeout(function () { try { aCtrl.abort(); } catch (e) {} }, 5000) : null;
+                    var aTm = aCtrl ? setTimeout(function () { try { aCtrl.abort(); } catch (e) {} }, 5500) : null;
                     return fetch(A.workerUrl, {
                         method: "POST",
                         headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({ taskType: "letter_verify_director", code: wSafeCode }),
+                        body: JSON.stringify({
+                            taskType: "letter_verify_director",
+                            code: wSafeCode,
+                            gymCode: wSafeCode,
+                            pwdHash: String(enteredPwdHash || "").trim().toLowerCase()
+                        }),
                         signal: aCtrl ? aCtrl.signal : undefined
                     }).then(function (r) {
                         if (aTm) clearTimeout(aTm);
                         if (!r || !r.ok) return { ok: false, reason: "WORKER_HTTP_" + (r ? r.status : 0), auth: null, ovr: null };
                         return r.json().then(function (d) {
-                            if (d && d.ok) return { ok: true, auth: d.auth || null, ovr: d.ovr || null };
+                            if (d && d.ok) {
+                                var tok = d.sessionToken || d.directorToken || d.token || "";
+                                if (tok) saveDirSessionV25(wSafeCode, tok, enteredPwdHash || "");
+                                return { ok: true, auth: d.auth || null, ovr: d.ovr || null, sessionToken: tok };
+                            }
                             return { ok: false, reason: "WORKER_FAIL", auth: null, ovr: null };
                         }).catch(function () { return { ok: false, reason: "WORKER_JSON", auth: null, ovr: null }; });
                     }).catch(function () {
@@ -4159,50 +4275,28 @@
                 var base = String(A.centralFirebaseUrl || "").trim().replace(/\/+$/, "");
                 var safeCode = String(code || "").replace(/[.#$\[\]\/]/g, "_").trim().toUpperCase();
                 if (!base || !safeCode) return Promise.resolve({ ok: false, reason: "NO_CONFIG", auth: null, ovr: null });
-
                 return ensureFirebaseAnonToken().then(function (tokRes) {
-                    if (!tokRes || !tokRes.ok) {
-                        return { ok: false, reason: "AUTH_TOKEN_FAIL", auth: null, ovr: null };
-                    }
+                    if (!tokRes || !tokRes.ok) return { ok: false, reason: "AUTH_TOKEN_FAIL", auth: null, ovr: null };
                     var q = tokRes.token ? ("?auth=" + encodeURIComponent(tokRes.token)) : "";
                     var authUrl = base + "/byulha_gyms/" + encodeURIComponent(safeCode) + "/auth.json" + q;
                     var profUrl = base + "/byulha_gyms/" + encodeURIComponent(safeCode) + "/profile.json" + q;
                     var ovrUrl  = base + "/byulha_hq/overrides/" + encodeURIComponent(safeCode) + ".json" + q;
-
-                    return Promise.all([
-                        fetchJsonStrict(authUrl, 4200),
-                        fetchJsonStrict(ovrUrl, 4200)
-                    ]).then(function (resArr) {
-                        var authRes = resArr[0];
-                        var ovrRes = resArr[1];
-                        if (!authRes.ok || !ovrRes.ok) {
-                            return { ok: false, reason: authRes.reason || ovrRes.reason || "HTTP_ERR", auth: null, ovr: null };
-                        }
-                        var authNode = authRes.data;
-                        var ovrNode = ovrRes.data;
-                        if (authNode && typeof authNode === "object" && authNode.passwordHash) {
-                            return { ok: true, auth: authNode, ovr: ovrNode };
-                        }
+                    return Promise.all([fetchJsonStrict(authUrl, 4200), fetchJsonStrict(ovrUrl, 4200)]).then(function (resArr) {
+                        var authRes = resArr[0], ovrRes = resArr[1];
+                        if (!authRes.ok || !ovrRes.ok) return { ok: false, reason: authRes.reason || ovrRes.reason || "HTTP_ERR", auth: null, ovr: null };
+                        var authNode = authRes.data, ovrNode = ovrRes.data;
+                        if (authNode && typeof authNode === "object" && authNode.passwordHash) return { ok: true, auth: authNode, ovr: ovrNode };
                         return fetchJsonStrict(profUrl, 3500).then(function (pfRes) {
-                            if (!pfRes.ok) {
-                                return { ok: false, reason: pfRes.reason || "PROF_ERR", auth: null, ovr: ovrNode };
-                            }
+                            if (!pfRes.ok) return { ok: false, reason: pfRes.reason || "PROF_ERR", auth: null, ovr: ovrNode };
                             var pfNode = pfRes.data;
                             if (pfNode && typeof pfNode === "object" && pfNode.password && String(pfNode.password).trim()) {
                                 var legPwd = String(pfNode.password).trim();
-                                return {
-                                    ok: true,
-                                    auth: { passwordHash: hashGymPassword(safeCode, legPwd), isCustomPassword: legPwd !== "master" },
-                                    ovr: ovrNode
-                                };
+                                return { ok: true, auth: { passwordHash: hashGymPassword(safeCode, legPwd), isCustomPassword: legPwd !== "master" }, ovr: ovrNode };
                             }
-                            // 서버 정상 응답 완료 + 변경된 비밀번호 기록 없음 -> 초기값 master 허용 가능
                             return { ok: true, auth: null, ovr: ovrNode };
                         });
                     });
-                }).catch(function () {
-                    return { ok: false, reason: "NETWORK", auth: null, ovr: null };
-                });
+                }).catch(function () { return { ok: false, reason: "NETWORK", auth: null, ovr: null }; });
             }
 
             var authBusy = false;
@@ -4260,7 +4354,8 @@
                 if (aBtn) { aBtn.disabled = true; aBtn.textContent = "확인중..."; }
                 setFeedback(true, "⏳ 별하 중앙 서버에서 도장 비밀번호 및 권한을 확인 중입니다...");
 
-                fetchGymAuthAndOverrideFromCloud(rec.code).then(function (cloudRes) {
+                var enteredPwHashV25 = hashGymPassword(rec.code, enteredPw);
+                fetchGymAuthAndOverrideFromCloud(rec.code, enteredPwHashV25).then(function (cloudRes) {
                     authBusy = false;
                     if (aBtn) { aBtn.disabled = false; aBtn.textContent = "인증"; }
 
@@ -4462,29 +4557,38 @@
 
             document.getElementById("previewParentBtn").addEventListener("click", function () {
                 if (!activeMember) return;
+                var mRawPrev = document.getElementById("dirMasterInput").value.trim();
+                var mParamPrev = (mRawPrev && mRawPrev !== (activeMember.master || "").trim()) ? mRawPrev : "";
                 A.code = activeMember.code;
                 A.dojang = activeMember.dojang;
-                A.master = document.getElementById("dirMasterInput").value.trim() || activeMember.master || "";
+                A.master = mRawPrev || activeMember.master || "";
                 A.bandUrl = A.sanitizeUrl(document.getElementById("dirBandInput").value);
                 A.phone = document.getElementById("dirPhoneInput").value.replace(/[^0-9]/g, "").slice(0, 13);
                 A.chatUrl = A.sanitizeUrl(document.getElementById("dirChatInput").value);
                 A.thumbUrl = (A.allowDirThumb && dirCustomThumb.status !== "error") ? (dirCustomThumb.preview || dirCustomThumb.shareUrl || "") : "";
-
+                var imgSlotsPrev = [(A.allowDirThumb && dirCustomThumb.status === "ok" && dirCustomThumb.shareUrl) ? A.compressImgUrl(dirCustomThumb.shareUrl) : ""];
                 var previewPhotos = {};
                 var anyP = false;
                 if (A.allowDirPhotos) {
                     for (var i = 0; i < A.photoKeys.length; i++) {
                         var k = A.photoKeys[i];
                         var item = dirCustomPhotos[k];
+                        imgSlotsPrev.push((item && item.status === "ok" && item.shareUrl) ? A.compressImgUrl(item.shareUrl) : "");
                         if (item && item.status !== "error" && (item.preview || item.shareUrl)) {
                             previewPhotos[k] = item.preview || item.shareUrl;
                             anyP = true;
                         }
                     }
                 }
+                while (imgSlotsPrev.length > 0 && !imgSlotsPrev[imgSlotsPrev.length - 1]) imgSlotsPrev.pop();
+                var packedPrev = imgSlotsPrev.length > 0 ? imgSlotsPrev.join(",") : "";
+                A.packedImgs = packedPrev;
+                A.sv = "2";
+                A.sig = A.computeSigV2({ code: A.code, dojang: A.dojang, master: mParamPrev, band: A.bandUrl, phone: A.phone, chat: A.chatUrl, packedImgs: packedPrev });
                 A.scenePhotos = previewPhotos;
                 A.hasAnyPhotos = anyP;
                 A.isPreviewFromDirector = true;
+                if (!CUES.length) remoteScriptPromise = null;
                 A.mode = "parent";
                 route();
             });
