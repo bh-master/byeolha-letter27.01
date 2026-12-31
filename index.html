@@ -1819,7 +1819,7 @@
                 } catch (e) {}
 
                 var b = document.getElementById("sheetBadge");
-                if (b) b.textContent = "🟢 정회원 명부 연동 완료 (" + active + "개 도장)";
+                if (b) b.textContent = "🟢 정회원 명부 연동 완료";
 
                 if (A.mode === "parent" && !A.isPreviewFromDirector && A.code) {
                     var rec = membersMap[A.code];
@@ -3179,14 +3179,7 @@
 
                 ctx.fillStyle = "#5c4223";
                 ctx.font = "700 28px 'Gowun Batang', Batang, serif";
-                ctx.fillText(A.dojang + " · 개인성장밴드 기록", 540, 1072);
-
-                var mSign = formatMasterSign(A.master);
-                if (mSign) {
-                    ctx.fillStyle = "#8a6842";
-                    ctx.font = "400 24px 'Gowun Batang', Batang, serif";
-                    ctx.fillText(mSign, 540, 1122);
-                }
+                ctx.fillText(A.dojang + " · 개인성장밴드 기록", 540, 1094);
 
                 ctx.fillStyle = "#1B5574";
                 ctx.font = "800 20px sans-serif";
