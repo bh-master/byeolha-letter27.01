@@ -1445,6 +1445,10 @@
 
             var canarySentMap = {};
             // [🔒 V25 HOTFIX: 네이버 밴드·카카오·SNS 링크 미리보기 봇 오탐 차단]
+
+            // [🔒 V25 HOTFIX: 관장님 인증 세션 토큰 & 비밀번호 해시 안전 보관기 (사진 업로드·미리보기 공용)]
+
+            // [🔒 V25 HOTFIX: 네이버 밴드·카카오·SNS 링크 미리보기 봇 오탐 차단]
             function isLinkPreviewBotEnv() {
                 var ua = String(navigator.userAgent || "");
                 return /Yeti|Naver|Daum|Kakao|kakaotalk-scrap|facebookexternalhit|Facebot|Twitterbot|Slackbot|Discordbot|LinkedInBot|WhatsApp|TelegramBot|Googlebot|bingbot|crawler|spider/i.test(ua);
@@ -4345,6 +4349,8 @@
                 };
 
                 if (!A.requireDirPassword) {
+                    saveDirSessionV25((rec && rec.code) || code, (cloudRes && cloudRes.sessionToken) || "", (typeof enteredHash !== "undefined" ? enteredHash : hashGymPassword(code, enteredPw)));
+                    if (!getDirSessionTokenV25((rec && rec.code) || code)) { ensureLetterDirectorTokenV25(false); }
                     finishUnlock(rec);
                     return;
                 }
