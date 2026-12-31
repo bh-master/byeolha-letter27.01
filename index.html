@@ -1497,12 +1497,16 @@
                 <img id="capsulePreviewImg" alt="2037 타임캡슐 엽서" class="capsule-preview-img">
                 <div style="display:flex;flex-direction:column;gap:7px;">
                     <button id="sendCapsuleToMasterBtn" type="button"
-                            style="width:100%;padding:13px;border-radius:12px;border:0;background:linear-gradient(90deg,#7c2d12,#9a3412);color:#fef3c7;font-size:13px;font-weight:900;cursor:pointer;">
-                        📲 타임캡슐 엽서 관장님께 전송 / 공유하기
+                            style="width:100%;padding:13px;border-radius:12px;border:0;background:linear-gradient(90deg,#cf9855 0%,#f7deb3 50%,#cf9855 100%);color:#1a120d;font-size:13.5px;font-weight:900;cursor:pointer;box-shadow:0 6px 18px rgba(207,152,85,0.32);">
+                        ✨ 관장님 타임캡슐함으로 바로 보내기 (가장 간편 · 즉시 전달)
                     </button>
                     <button id="saveCapsuleBtn" type="button"
-                            style="width:100%;padding:12px;border-radius:12px;border:0;background:linear-gradient(90deg,#cf9855,#e8bc80);color:#1a120d;font-size:13px;font-weight:900;cursor:pointer;">
-                        💾 엽서 파일 저장 (안 되면 위 그림 꾹 누르기)
+                            style="width:100%;padding:12px;border-radius:12px;border:0;background:linear-gradient(90deg,#7c2d12,#9a3412);color:#fef3c7;font-size:13px;font-weight:900;cursor:pointer;">
+                        💾 내 기기(저장공간)에 엽서 사진 저장하기
+                    </button>
+                    <button id="shareCapsuleExternalBtn" type="button"
+                            style="width:100%;padding:11px;border-radius:12px;border:1.5px solid #c99a5b;background:#fff8eb;color:#5c4223;font-size:12.5px;font-weight:900;cursor:pointer;">
+                        📤 카톡·문자·가족에게 엽서 공유하기
                     </button>
                     <a id="capsuleBandLink" href="#" target="_blank" rel="noopener noreferrer" class="hidden"
                        style="display:flex;align-items:center;justify-content:center;gap:5px;width:100%;padding:11px;border-radius:12px;background:#157347;color:#fff;font-size:12.5px;font-weight:900;text-decoration:none;">
@@ -3201,14 +3205,36 @@
                 return c.toDataURL("image/png");
             }
 
+            function dataUrlToBlob(dataUrl) {
+                try {
+                    var arr = String(dataUrl || "").split(",");
+                    var mimeMatch = arr[0].match(/:(.*?);/);
+                    var mime = mimeMatch ? mimeMatch[1] : "image/png";
+                    var bstr = atob(arr[1] || ""), n = bstr.length, u8 = new Uint8Array(n);
+                    while (n--) u8[n] = bstr.charCodeAt(n);
+                    return new Blob([u8], { type: mime });
+                } catch (e) { return null; }
+            }
+
             function downloadCapsulePng() {
-                if (!lastCapsuleDataUrl) return;
-                var a = document.createElement("a");
-                a.href = lastCapsuleDataUrl;
-                a.download = "2037_타임캡슐_" + (lastCapsuleChild || "우리아이") + ".png";
-                document.body.appendChild(a);
-                a.click();
-                document.body.removeChild(a);
+                if (!lastCapsuleDataUrl) return false;
+                var fname = "2037_타임캡슐_" + (lastCapsuleChild || "우리아이") + ".png";
+                var blob = dataUrlToBlob(lastCapsuleDataUrl);
+                var objUrl = blob ? URL.createObjectURL(blob) : lastCapsuleDataUrl;
+                try {
+                    var a = document.createElement("a");
+                    a.href = objUrl;
+                    a.download = fname;
+                    a.rel = "noopener";
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                    if (blob) setTimeout(function () { try { URL.revokeObjectURL(objUrl); } catch (e) {} }, 4000);
+                    return true;
+                } catch (e) {
+                    if (blob) { try { URL.revokeObjectURL(objUrl); } catch (err) {} }
+                    return false;
+                }
             }
 
             function dataUrlToFile(dataUrl, filename) {
@@ -3271,80 +3297,144 @@
                     document.getElementById("capsuleFormStep").classList.add("hidden");
                     document.getElementById("capsuleResultStep").classList.remove("hidden");
                     playPiano(523.25, 0, 1.5, 0.22); playPiano(659.25, 0.14, 1.8, 0.22); playPiano(783.99, 0.3, 2.2, 0.2);
-                    // [💎 V34 유료급 2] 2037 타임캡슐 관장님 수집함 자동 기록
-                    if (A.workerUrl && (A.code || A.shortK) && !A.isPreviewFromDirector) {
-                        try {
-                            fetch(A.workerUrl, {
-                                method: "POST",
-                                headers: { "Content-Type": "application/json" },
-                                keepalive: true,
-                                body: JSON.stringify({
-                                    taskType: "letter_submit_capsule",
-                                    campaignId: A.campaignId,
-                                    code: A.normalizeCode(A.code || A.shortK),
-                                    childName: lastCapsuleChild,
-                                    parentName: lastCapsuleParent,
-                                    message: lastCapsuleMsg
-                                })
-                            }).catch(function () {});
-                        } catch (e) {}
+                    lastCapsuleSentOk = false;
+                    var sendCapBtn = document.getElementById("sendCapsuleToMasterBtn");
+                    if (sendCapBtn) {
+                        sendCapBtn.disabled = false;
+                        sendCapBtn.textContent = "✨ 관장님 타임캡슐함으로 바로 보내기 (가장 간편 · 즉시 전달)";
                     }
-                    toast("✨ 2037 타임캡슐 엽서가 완성되어 관장님 수집함에도 보관되었습니다!");
+                    toast("✨ 2037 타임캡슐 엽서가 완성되었습니다! 아래 버튼으로 관장님께 보내거나 저장해 보세요.");
                 });
             });
 
+            var lastCapsuleSentOk = false;
+            var isMobileDeviceUa = function () {
+                return /Android|iPhone|iPad|iPod|KAKAOTALK|NAVER|SamsungBrowser/i.test(navigator.userAgent || "");
+            };
+
+            function submitCapsuleToServerOnce() {
+                var targetCode = A.normalizeCode(A.code || A.shortK || "");
+                if (!A.workerUrl || !targetCode) {
+                    return Promise.resolve({ ok: false, error: "도장 코드 확인 불가" });
+                }
+                var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+                var tm = ctrl ? setTimeout(function () { try { ctrl.abort(); } catch (e) {} }, 9000) : null;
+                return fetch(A.workerUrl, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        taskType: "letter_submit_capsule",
+                        campaignId: A.campaignId,
+                        code: targetCode,
+                        childName: lastCapsuleChild,
+                        parentName: lastCapsuleParent,
+                        message: lastCapsuleMsg
+                    }),
+                    signal: ctrl ? ctrl.signal : undefined
+                }).then(function (r) {
+                    if (tm) clearTimeout(tm);
+                    return r.json().catch(function () { return {}; }).then(function (j) {
+                        return { ok: Boolean(r && r.ok && j && j.ok), error: (j && j.error) || (r && !r.ok ? ("HTTP_" + r.status) : "") };
+                    });
+                }).catch(function (err) {
+                    if (tm) clearTimeout(tm);
+                    return { ok: false, error: (err && err.name === "AbortError") ? "응답 시간 초과" : "네트워크 연결 지연" };
+                });
+            }
+
+            // 1) [메인] 관장님 타임캡슐 수집함으로 바로 전송 (PC 공유창·폰 문자 앱 튕김 0%)
+            document.getElementById("sendCapsuleToMasterBtn").addEventListener("click", function () {
+                if (!lastCapsuleDataUrl) return;
+                if (lastCapsuleSentOk) {
+                    toast("✅ 이미 관장님 타임캡슐함에 안전하게 전달되었습니다!");
+                    return;
+                }
+                var btn = this;
+                btn.disabled = true;
+                btn.textContent = "🕰️ 관장님 타임캡슐함으로 전송 중...";
+                submitCapsuleToServerOnce().then(function (res) {
+                    if (res.ok) return res;
+                    return new Promise(function (resolve) { setTimeout(resolve, 650); }).then(submitCapsuleToServerOnce);
+                }).then(function (res) {
+                    btn.disabled = false;
+                    if (res && res.ok) {
+                        lastCapsuleSentOk = true;
+                        btn.textContent = "✅ 관장님 타임캡슐함에 전달 완료!";
+                        playPiano(523.25, 0, 1.2, 0.2); playPiano(659.25, 0.14, 1.4, 0.2);
+                        toast("🕰️ 2037 타임캡슐이 관장님 수집함에 바로 도착했습니다!");
+                    } else {
+                        btn.textContent = "✨ 관장님 타임캡슐함으로 바로 보내기 (가장 간편 · 즉시 전달)";
+                        var reasonTxt = (res && res.error) ? (" (" + res.error + ")") : "";
+                        toast("⚠️ 수집함 전송에 실패했습니다" + reasonTxt + ". 아래 공유 버튼을 이용해 주세요.");
+                    }
+                });
+            });
+
+            // 2) 내 기기(저장공간)에 엽서 PNG 파일 저장 (PC·안드로이드 Blob 즉시 저장 / 아이폰·카톡 인앱 안내)
             document.getElementById("saveCapsuleBtn").addEventListener("click", function () {
                 if (!lastCapsuleDataUrl) return;
                 var ua = navigator.userAgent || "";
-                var isKakaoOrIos = /KAKAOTALK|iPad|iPhone|iPod/i.test(ua);
-                var file = dataUrlToFile(lastCapsuleDataUrl, "2037_타임캡슐_" + (lastCapsuleChild || "우리아이") + ".png");
-                if (isKakaoOrIos && file && navigator.canShare && navigator.canShare({ files: [file] })) {
-                    navigator.share({
-                        title: "2037 우리 아이 타임캡슐 엽서",
-                        files: [file]
-                    }).catch(function () {
-                        toast("👇 위 타임캡슐 엽서 이미지를 꾹 눌러 [사진에 저장] 해주세요!");
-                    });
+                var isIosOrKakao = /KAKAOTALK|iPad|iPhone|iPod/i.test(ua);
+                if (isIosOrKakao) {
+                    var file = dataUrlToFile(lastCapsuleDataUrl, "2037_타임캡슐_" + (lastCapsuleChild || "우리아이") + ".png");
+                    if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+                        navigator.share({
+                            title: "2037 우리 아이 타임캡슐 엽서",
+                            files: [file]
+                        }).then(function () {
+                            toast("💾 공유 메뉴에서 [이미지 저장]을 누르시면 사진첩에 저장됩니다!");
+                        }).catch(function () {
+                            toast("👇 위 타임캡슐 엽서 이미지를 꾹 눌러 [이미지 저장] 해주세요!");
+                        });
+                        return;
+                    }
+                    downloadCapsulePng();
+                    toast("👇 카톡·아이폰에서 저장이 안 뜨면 위 엽서를 꾹 눌러 [이미지 저장] 해주세요!");
                     return;
                 }
                 downloadCapsulePng();
-                toast(isKakaoOrIos
-                    ? "👇 저장이 안 뜨면 위 엽서 이미지를 꾹 눌러 [이미지 저장] 해주세요!"
-                    : "💾 타임캡슐 엽서가 저장되었습니다!");
+                toast("💾 엽서 사진이 기기 다운로드(저장공간) 폴더에 저장되었습니다!");
             });
 
-            document.getElementById("sendCapsuleToMasterBtn").addEventListener("click", function () {
-                if (!lastCapsuleDataUrl) return;
-                var capText = "🕰️ [2037 타임캡슐 · " + A.dojang + "]\n" +
-                    "10년 뒤 " + lastCapsuleChild + "에게:\n“" + lastCapsuleMsg + "”\n(" + lastCapsuleParent + ")";
+            // 3) [선택] 카톡·문자·가족에게 외부 공유하기 (PC에서는 문구 복사 + 파일 저장, 모바일에서는 공유 시트/문자)
+            var extShareCapBtn = document.getElementById("shareCapsuleExternalBtn");
+            if (extShareCapBtn) {
+                extShareCapBtn.addEventListener("click", function () {
+                    if (!lastCapsuleDataUrl) return;
+                    var capText = "🕰️ [2037 타임캡슐 · " + A.dojang + "]\n" +
+                        "10년 뒤 " + lastCapsuleChild + "에게:\n“" + lastCapsuleMsg + "”\n(" + lastCapsuleParent + ")";
 
-                var file = dataUrlToFile(lastCapsuleDataUrl, "2037_타임캡슐_" + lastCapsuleChild + ".png");
-                if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
-                    navigator.share({
-                        title: "2037 우리 아이 타임캡슐",
-                        text: capText,
-                        files: [file]
-                    }).catch(function () {
+                    if (!isMobileDeviceUa()) {
                         downloadCapsulePng();
-                        if (A.phone) openSmsToMaster(capText);
-                        else copySafe(capText);
-                    });
-                    return;
-                }
+                        copySafe(capText, "💾 엽서 사진 저장 + 타임캡슐 문구 복사 완료! 카톡 PC·밴드에 바로 붙여넣어 주세요.");
+                        return;
+                    }
 
-                downloadCapsulePng();
-                if (A.phone) {
-                    toast("💾 엽서가 저장되었습니다! 관장님 문자 창을 엽니다.");
-                    setTimeout(function () { openSmsToMaster(capText + "\n(방금 저장된 타임캡슐 엽서 사진을 첨부해 보내주세요!)"); }, 500);
-                } else if (A.chatUrl) {
-                    copySafe(capText);
-                    toast("💾 엽서 저장 + 문구 복사 완료! 관장님 오픈채팅으로 이동합니다.");
-                    setTimeout(function () { window.open(A.chatUrl, "_blank", "noopener"); }, 600);
-                } else {
-                    copySafe(capText);
-                    toast("💾 엽서 저장 + 문구 복사 완료! 도장 카톡방에 붙여넣어 보내주세요.");
-                }
-            });
+                    var file = dataUrlToFile(lastCapsuleDataUrl, "2037_타임캡슐_" + lastCapsuleChild + ".png");
+                    if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+                        navigator.share({
+                            title: "2037 우리 아이 타임캡슐",
+                            text: capText,
+                            files: [file]
+                        }).catch(function () {
+                            copySafe(capText, "📋 타임캡슐 문구가 복사되었습니다! 위 엽서를 꾹 눌러 저장한 뒤 함께 보내주세요.");
+                        });
+                        return;
+                    }
+
+                    if (A.phone) {
+                        copySafe(capText);
+                        toast("📱 관장님 문자 창을 엽니다! (엽서 사진은 위 그림을 꾹 눌러 첨부해 주세요)");
+                        setTimeout(function () { openSmsToMaster(capText); }, 450);
+                    } else if (A.chatUrl) {
+                        copySafe(capText);
+                        toast("💬 문구 복사 완료! 관장님 오픈채팅으로 이동합니다.");
+                        setTimeout(function () { window.open(A.chatUrl, "_blank", "noopener"); }, 500);
+                    } else {
+                        copySafe(capText, "📋 타임캡슐 문구가 복사되었습니다! 카톡방에 붙여넣어 보내주세요.");
+                    }
+                });
+            }
 
             document.getElementById("openReplyBtn").addEventListener("click", function () {
                 var mLabel = A.master ? (A.master + " 관장님") : (A.dojang + " 관장님");
@@ -3965,7 +4055,7 @@
                 if (!elL) return;
                 if (activeInboxTab === "capsules") {
                     if (!cachedDirCapsules.length) {
-                        elL.innerHTML = '<div style="text-align:center;padding:8px;color:#94a3b8;font-size:11px;">아직 도착한 2037 타임캡슐이 없습니다. 학부모님이 엽서를 만들면 이곳에 자동 수집됩니다.</div>';
+                        elL.innerHTML = '<div style="text-align:center;padding:8px;color:#94a3b8;font-size:11px;">아직 도착한 2037 타임캡슐이 없습니다. 학부모님이 엽서를 보내면 이곳에 자동 수집됩니다.</div>';
                         return;
                     }
                     elL.innerHTML = cachedDirCapsules.map(function (it) {
