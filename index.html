@@ -841,6 +841,123 @@
             .chapter-bar { margin-bottom: 6px !important; }
             .sub-main.ultra-dense-sub { font-size: 12.5px !important; line-height: 1.48 !important; }
         }
+        
+        /* ===== [📱 V32 모바일 실기기 UX 4종 업그레이드 CSS] ===== */
+        .dir-wrap { padding-bottom: 126px !important; }
+        .dir-sticky-bar {
+            position: fixed;
+            left: 50%;
+            bottom: calc(30px + env(safe-area-inset-bottom, 0px));
+            transform: translateX(-50%);
+            z-index: 68;
+            width: calc(100% - 20px);
+            max-width: 460px;
+            padding: 8px 10px;
+            border-radius: 18px;
+            background: rgba(18, 12, 9, 0.94);
+            backdrop-filter: blur(14px);
+            border: 1.5px solid rgba(232, 188, 128, 0.48);
+            box-shadow: 0 14px 36px rgba(0, 0, 0, 0.82);
+            display: grid;
+            grid-template-columns: 0.9fr 1.35fr 0.95fr;
+            gap: 6px;
+        }
+        .dir-sticky-btn {
+            padding: 10px 6px;
+            border-radius: 12px;
+            font-size: 11.5px;
+            font-weight: 900;
+            cursor: pointer;
+            border: 1px solid rgba(255, 236, 209, 0.22);
+            background: rgba(34, 24, 18, 0.92);
+            color: #fce7c6;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .dir-sticky-btn.primary {
+            border: 0;
+            background: linear-gradient(90deg, #cf9855 0%, #f7deb3 50%, #cf9855 100%);
+            color: #1a120d;
+            box-shadow: 0 4px 14px rgba(207, 152, 85, 0.36);
+        }
+        .dir-sticky-btn:disabled { opacity: 0.52; cursor: not-allowed; }
+        .retry-overlay-btn {
+            margin-top: 6px;
+            padding: 5px 10px;
+            border-radius: 9999px;
+            border: 1px solid #fde68a;
+            background: #f59e0b;
+            color: #1a120d;
+            font-size: 10.5px;
+            font-weight: 900;
+            cursor: pointer;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+        }
+        .retry-overlay-btn:active { transform: scale(0.95); }
+
+        /* [V32 UX 3] 스마트폰 가로 모드(Landscape) 회전 시 좌우 2단 분할 시네마 레이아웃 (충돌·짤림 0%) */
+        @media (orientation: landscape) and (max-height: 500px) {
+            .cinema-box {
+                max-width: min(820px, 100vw) !important;
+                height: 100dvh !important;
+                max-height: 100dvh !important;
+                min-height: 100dvh !important;
+                margin: 0 auto !important;
+                border-radius: 0 !important;
+            }
+            .arrive-stage {
+                padding: 12px 20px calc(32px + env(safe-area-inset-bottom, 0px)) !important;
+                flex-direction: row !important;
+                flex-wrap: wrap !important;
+                justify-content: center !important;
+                align-content: center !important;
+                gap: 10px 18px !important;
+            }
+            .arrive-stage > span.pill-tag { display: none !important; }
+            .arrive-thumb-banner { max-width: 180px !important; margin: 0 !important; }
+            .env-wrap { width: 176px !important; height: 124px !important; margin: 0 !important; }
+            .env-sheet { height: 96px !important; padding: 8px 6px !important; }
+            .env-flap { height: 68px !important; }
+            .env-seal { top: 61px !important; width: 30px !important; height: 30px !important; font-size: 11px !important; }
+            .player-stage {
+                padding: 8px 16px calc(28px + env(safe-area-inset-bottom, 0px)) !important;
+            }
+            .story-area.has-photos:not(.ending-active) {
+                display: grid !important;
+                grid-template-columns: 44% 1fr !important;
+                grid-template-rows: auto 1fr !important;
+                column-gap: 16px !important;
+                align-items: center !important;
+                padding: 4px 2px !important;
+            }
+            .story-area.has-photos:not(.ending-active) .photo-stage-slot {
+                grid-column: 1 / 2 !important;
+                grid-row: 1 / 3 !important;
+                max-height: 58dvh !important;
+                margin-bottom: 0 !important;
+                align-self: center !important;
+            }
+            .story-area.has-photos:not(.ending-active) .chapter-bar {
+                grid-column: 2 / 3 !important;
+                grid-row: 1 / 2 !important;
+                justify-self: center !important;
+                margin-bottom: 4px !important;
+                font-size: 9.5px !important;
+            }
+            .story-area.has-photos:not(.ending-active) .sub-box {
+                grid-column: 2 / 3 !important;
+                grid-row: 2 / 3 !important;
+                margin: 0 !important;
+                padding: 0 4px !important;
+            }
+            .sub-main { font-size: clamp(13px, 2.5vw, 15.5px) !important; line-height: 1.62 !important; }
+            .sub-main.dense-sub, .sub-main.ultra-dense-sub { font-size: clamp(12px, 2.2vw, 14px) !important; line-height: 1.48 !important; }
+            .dock { gap: 4px !important; padding-top: 4px !important; }
+            .hud-btn { padding: 4px 8px !important; font-size: 10px !important; }
+        }
+        /* ===== [/V32 모바일 실기기 UX 4종 업그레이드 CSS] ===== */
+
         /* ===== [/V23 BROADCAST MASTER UPGRADE CSS] ===== */
 
     </style>
@@ -941,7 +1058,10 @@
                             <span style="font-size:12px;font-weight:800;color:#f3d29b;">
                                 3. 링크 썸네일(대표 사진) 수정 (가로·세로 모두 가능 · 선택)
                             </span>
-                            <button id="dirClearThumbBtn" type="button" class="dir-mini-btn hidden" style="background:rgba(159,18,57,0.7);color:#ffe4e6;">삭제</button>
+                            <div style="display:flex;align-items:center;gap:5px;">
+                                <button id="dirRetryThumbBtn" type="button" class="dir-mini-btn hidden" style="background:#f59e0b;color:#1a120d;">🔄 바로 재시도</button>
+                                <button id="dirClearThumbBtn" type="button" class="dir-mini-btn hidden" style="background:rgba(159,18,57,0.7);color:#ffe4e6;">삭제</button>
+                            </div>
                         </div>
                         <p style="margin:0;font-size:11px;color:#b8aa9d;line-height:1.45;word-break:keep-all;">
                             대표 <strong>가로·세로 사진</strong>을 올리시면 세로 사진도 16:9 블러 배경으로 예쁘게 자동 변환되어 첫 화면과 카톡 카드에 적용됩니다.
@@ -1029,6 +1149,11 @@
                     </div>
                 </div>
             </section>
+        </div>
+        <div id="dirStickyBar" class="dir-sticky-bar hidden" role="region" aria-label="빠른 발송 바">
+            <button id="stickyPreviewBtn" type="button" class="dir-sticky-btn">👀 미리보기</button>
+            <button id="stickyKakaoBtn" type="button" class="dir-sticky-btn primary">💬 카톡 발송</button>
+            <button id="stickyCopyBtn" type="button" class="dir-sticky-btn">✂️ 링크 복사</button>
         </div>
     </main>
 
@@ -2636,6 +2761,7 @@
 
             function route() {
                 document.getElementById("directorLayer").classList.toggle("hidden", A.mode !== "director");
+                if (typeof syncStickyBarUi === "function") syncStickyBarUi();
                 document.getElementById("parentLayer").classList.toggle("hidden", A.mode !== "parent");
                 var isBlk = A.mode === "tampered" || A.mode === "domain_blocked";
                 document.getElementById("blockedLayer").classList.toggle("hidden", !isBlk);
@@ -2944,6 +3070,19 @@
                 document.getElementById("capsuleFormStep").classList.remove("hidden");
                 document.getElementById("capsuleResultStep").classList.add("hidden");
             });
+            function ensureCapsuleFontsLoaded() {
+                if (!document.fonts || !document.fonts.ready) return Promise.resolve();
+                return new Promise(function (resolve) {
+                    var done = false;
+                    var fin = function () { if (!done) { done = true; resolve(); } };
+                    setTimeout(fin, 1600);
+                    Promise.all([
+                        document.fonts.ready,
+                        document.fonts.load ? document.fonts.load("700 40px 'Gowun Batang'") : Promise.resolve()
+                    ]).then(fin).catch(fin);
+                });
+            }
+
             document.getElementById("makeCapsuleBtn").addEventListener("click", function () {
                 var child = document.getElementById("capChildName").value.trim();
                 var msg = document.getElementById("capMessage").value.trim();
@@ -2951,20 +3090,27 @@
                 if (!child) { toast("❗ 우리 아이 이름을 입력해 주세요."); return; }
                 if (!msg) { toast("❗ 2037년의 아이에게 남길 한 줄을 적어주세요."); return; }
 
-                lastCapsuleChild = child;
-                lastCapsuleMsg = msg;
-                lastCapsuleParent = parent || "사랑하는 부모님이";
-                lastCapsuleDataUrl = renderTimeCapsulePng(lastCapsuleChild, lastCapsuleMsg, lastCapsuleParent);
+                var btn = this;
+                btn.disabled = true;
+                btn.textContent = "✨ 캘리그라피 엽서 그리는 중...";
+                ensureCapsuleFontsLoaded().then(function () {
+                    btn.disabled = false;
+                    btn.textContent = "✨ 타임캡슐 엽서 만들기";
+                    lastCapsuleChild = child;
+                    lastCapsuleMsg = msg;
+                    lastCapsuleParent = parent || "사랑하는 부모님이";
+                    lastCapsuleDataUrl = renderTimeCapsulePng(lastCapsuleChild, lastCapsuleMsg, lastCapsuleParent);
 
-                document.getElementById("capsulePreviewImg").src = lastCapsuleDataUrl;
-                var cb = document.getElementById("capsuleBandLink");
-                if (A.bandUrl) { cb.href = A.bandUrl; cb.classList.remove("hidden"); }
-                else { cb.classList.add("hidden"); }
+                    document.getElementById("capsulePreviewImg").src = lastCapsuleDataUrl;
+                    var cb = document.getElementById("capsuleBandLink");
+                    if (A.bandUrl) { cb.href = A.bandUrl; cb.classList.remove("hidden"); }
+                    else { cb.classList.add("hidden"); }
 
-                document.getElementById("capsuleFormStep").classList.add("hidden");
-                document.getElementById("capsuleResultStep").classList.remove("hidden");
-                playPiano(523.25, 0, 1.5, 0.22); playPiano(659.25, 0.14, 1.8, 0.22); playPiano(783.99, 0.3, 2.2, 0.2);
-                toast("✨ 2037 타임캡슐 엽서가 완성되었습니다!");
+                    document.getElementById("capsuleFormStep").classList.add("hidden");
+                    document.getElementById("capsuleResultStep").classList.remove("hidden");
+                    playPiano(523.25, 0, 1.5, 0.22); playPiano(659.25, 0.14, 1.8, 0.22); playPiano(783.99, 0.3, 2.2, 0.2);
+                    toast("✨ 2037 타임캡슐 엽서가 완성되었습니다!");
+                });
             });
 
             document.getElementById("saveCapsuleBtn").addEventListener("click", function () {
@@ -3106,50 +3252,65 @@
                 }
             });
 
-            // [💎 V29 5순위] 인앱 학부모 감동 답장 즉시 전송 (카톡/문자 이탈 없이 원클릭 제출)
+            // [💎 V32 완치] 인앱 학부모 감동 답장 즉시 전송 (자동 1회 재시도 + 상세 오류 안내)
             var sendInAppBtn = document.getElementById("sendReplyInAppBtn");
             if (sendInAppBtn) {
                 sendInAppBtn.addEventListener("click", function () {
                     var body = document.getElementById("replyBodyInput").value.trim();
                     var sender = document.getElementById("replySenderName").value.trim();
                     if (!body) { toast("❗ 관장님께 전할 감사 한 줄을 입력해 주세요."); return; }
-                    if (!A.workerUrl || !A.code) {
-                        toast("⚠️ 전송할 도장 정보를 확인할 수 없습니다. 아래 공유 버튼을 이용해 주세요.");
+                    var targetCode = A.normalizeCode(A.code || A.shortK || "");
+                    if (!A.workerUrl || !targetCode) {
+                        toast("⚠️ 전송할 도장 코드를 확인할 수 없습니다. 아래 문자/카톡 버튼을 이용해 주세요.");
                         return;
                     }
                     var btn = this;
                     btn.disabled = true;
                     btn.textContent = "💌 관장님 답장함으로 전송 중...";
-                    fetch(A.workerUrl, {
-                        method: "POST",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({
-                            taskType: "letter_submit_reply",
-                            campaignId: A.campaignId,
-                            code: A.code,
-                            senderName: sender || "익명 학부모님",
-                            message: body
-                        })
-                    }).then(function (r) {
-                        if (!r || !r.ok) throw new Error("REPLY_HTTP");
-                        return r.json();
-                    }).then(function (j) {
+
+                    function postReplyOnce() {
+                        var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+                        var tm = ctrl ? setTimeout(function () { try { ctrl.abort(); } catch (e) {} }, 9000) : null;
+                        return fetch(A.workerUrl, {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({
+                                taskType: "letter_submit_reply",
+                                campaignId: A.campaignId,
+                                code: targetCode,
+                                senderName: sender || "익명 학부모님",
+                                message: body
+                            }),
+                            signal: ctrl ? ctrl.signal : undefined
+                        }).then(function (r) {
+                            if (tm) clearTimeout(tm);
+                            return r.json().catch(function () { return {}; }).then(function (j) {
+                                return { ok: Boolean(r && r.ok && j && j.ok), status: r ? r.status : 0, error: (j && j.error) || "" };
+                            });
+                        }).catch(function (err) {
+                            if (tm) clearTimeout(tm);
+                            return { ok: false, status: 0, error: (err && err.name === "AbortError") ? "응답 시간 초과" : "네트워크 연결 지연" };
+                        });
+                    }
+
+                    postReplyOnce().then(function (res) {
+                        if (res.ok) return res;
+                        return new Promise(function (resolve) { setTimeout(resolve, 650); }).then(postReplyOnce);
+                    }).then(function (res) {
                         btn.disabled = false;
-                        if (j && j.ok) {
+                        if (res && res.ok) {
                             btn.textContent = "✅ 관장님 답장함에 전달 완료!";
                             playPiano(523.25, 0, 1.2, 0.2); playPiano(659.25, 0.14, 1.4, 0.2);
                             toast("💌 따뜻한 감사 답장이 관장님 답장함에 바로 도착했습니다!");
                             setTimeout(function () {
                                 btn.textContent = "✨ 관장님 답장함으로 바로 보내기 (가장 간편 · 즉시 전달)";
                                 document.getElementById("replyModal").classList.add("hidden");
-                            }, 1300);
+                            }, 1200);
                         } else {
-                            throw new Error("REPLY_FAIL");
+                            btn.textContent = "✨ 관장님 답장함으로 바로 보내기 (가장 간편 · 즉시 전달)";
+                            var reasonTxt = (res && res.error) ? (" (" + res.error + ")") : "";
+                            toast("⚠️ 답장함 전송에 실패했습니다" + reasonTxt + ". 아래 문자/카톡 버튼으로 보내실 수 있습니다.");
                         }
-                    }).catch(function () {
-                        btn.disabled = false;
-                        btn.textContent = "✨ 관장님 답장함으로 바로 보내기 (가장 간편 · 즉시 전달)";
-                        toast("⚠️ 일시적 네트워크 지연입니다. 아래 문자/카톡 버튼으로 보내실 수 있습니다.");
                     });
                 });
             }
@@ -3189,26 +3350,43 @@
                 return cnt;
             }
 
+            function syncStickyBarUi() {
+                var bar = document.getElementById("dirStickyBar");
+                var unlocked = document.getElementById("dirUnlockedBox");
+                if (!bar) return;
+                var show = (A.mode === "director") && unlocked && !unlocked.classList.contains("hidden");
+                bar.classList.toggle("hidden", !show);
+            }
+
             function syncUploadLockUi() {
                 var shareBtn = document.getElementById("shareKakaoNowBtn");
                 var copyBtn = document.getElementById("copyParentLinkBtn");
+                var stKakao = document.getElementById("stickyKakaoBtn");
+                var stCopy = document.getElementById("stickyCopyBtn");
                 var failCnt = countFailedUploads();
                 if (pendingUploads > 0) {
                     shareBtn.disabled = true;
                     copyBtn.disabled = true;
                     shareBtn.textContent = "⏳ 사진 업로드 중... 잠시만 기다려 주세요 (" + pendingUploads + "장)";
                     copyBtn.textContent = "⏳ 업로드 대기 중";
+                    if (stKakao) { stKakao.disabled = true; stKakao.textContent = "⏳ 업로드(" + pendingUploads + ")"; }
+                    if (stCopy) { stCopy.disabled = true; stCopy.textContent = "⏳ 대기 중"; }
                 } else if (failCnt > 0) {
                     shareBtn.disabled = false;
                     copyBtn.disabled = false;
                     shareBtn.textContent = "⚠️ 업로드 실패 사진(" + failCnt + "장) 확인 후 발송";
                     copyBtn.textContent = "⚠️ 실패 사진 확인 필요";
+                    if (stKakao) { stKakao.disabled = false; stKakao.textContent = "⚠️ 실패(" + failCnt + "장)"; }
+                    if (stCopy) { stCopy.disabled = false; stCopy.textContent = "⚠️ 확인 필요"; }
                 } else {
                     shareBtn.disabled = false;
                     copyBtn.disabled = false;
                     shareBtn.textContent = "💬 카카오톡 예쁜 카드로 바로 보내기 (맞춤 썸네일)";
                     copyBtn.textContent = "✂️ 링크 + 문구 복사";
+                    if (stKakao) { stKakao.disabled = false; stKakao.textContent = "💬 카톡 발송"; }
+                    if (stCopy) { stCopy.disabled = false; stCopy.textContent = "✂️ 링크 복사"; }
                 }
+                syncStickyBarUi();
             }
 
             function resetDirFormState() {
@@ -3653,16 +3831,46 @@
                 refStatsBtn.addEventListener("click", function () { loadDirStatsAndReplies(true); });
             }
 
+            function retryThumbUploadNow() {
+                if (!dirCustomThumb || !dirCustomThumb.preview || dirCustomThumb.status === "uploading") return;
+                var ownerCode = activeMember ? activeMember.code : "";
+                var errEl = document.getElementById("dirThumbErr");
+                if (errEl) errEl.classList.add("hidden");
+                var dataUrl = dirCustomThumb.preview;
+                dirCustomThumb = { preview: dataUrl, shareUrl: "", status: "uploading", errMsg: "" };
+                syncThumbUi();
+                toast("🔄 대표 썸네일을 다시 업로드하고 있습니다...");
+                uploadToImgBB(dataUrl, function (url, ok, reason) {
+                    if (!activeMember || activeMember.code !== ownerCode) return;
+                    if (ok && url) {
+                        dirCustomThumb = { preview: dataUrl, shareUrl: url, status: "ok", errMsg: "" };
+                        document.getElementById("dirThumbUrlInput").value = url;
+                        saveDirForm(true); syncThumbUi();
+                        toast("✅ 대표 썸네일 재시도 업로드 완료!");
+                    } else {
+                        var msg = reason === "TIMEOUT"
+                            ? "⚠️ 썸네일 업로드 시간 초과 — [🔄 바로 재시도]를 눌러주세요."
+                            : "⚠️ 썸네일 업로드 실패 — [🔄 바로 재시도]를 눌러주세요.";
+                        dirCustomThumb = { preview: dataUrl, shareUrl: "", status: "error", errMsg: msg };
+                        if (errEl) { errEl.textContent = msg; errEl.classList.remove("hidden"); }
+                        syncThumbUi();
+                        toast(msg);
+                    }
+                });
+            }
+
             function syncThumbUi() {
                 var img = document.getElementById("dirThumbImg");
                 var ph = document.getElementById("dirThumbPlaceholder");
                 var clr = document.getElementById("dirClearThumbBtn");
+                var rty = document.getElementById("dirRetryThumbBtn");
                 var st = document.getElementById("dirThumbStatus");
                 var ov = document.getElementById("dirThumbOverlay");
                 var src = dirCustomThumb.preview || dirCustomThumb.shareUrl;
 
                 if (src) {
                     img.src = src; img.classList.remove("hidden"); ph.classList.add("hidden"); clr.classList.remove("hidden");
+                    if (rty) rty.classList.toggle("hidden", !(dirCustomThumb.status === "error" && dirCustomThumb.preview));
                     if (dirCustomThumb.status === "uploading") {
                         ov.className = "slot-overlay-badge uploading";
                         ov.textContent = "⏳ 대표 썸네일 업로드 중...";
@@ -3670,8 +3878,15 @@
                         st.style.color = "#fcd34d";
                     } else if (dirCustomThumb.status === "error") {
                         ov.className = "slot-overlay-badge failed";
-                        ov.textContent = "⚠️ 업로드 실패 · 눌러서 재선택";
-                        st.textContent = "❌ 업로드 실패! 이 상태로 발송하면 대표 사진이 빠집니다. 다시 선택하거나 삭제해 주세요.";
+                        ov.innerHTML = '<div>⚠️ 업로드 실패</div><button type="button" class="retry-overlay-btn" id="dirThumbOvRetryBtn">🔄 바로 재시도</button>';
+                        var ovBtn = document.getElementById("dirThumbOvRetryBtn");
+                        if (ovBtn) {
+                            ovBtn.addEventListener("click", function (ev) {
+                                ev.preventDefault(); ev.stopPropagation();
+                                retryThumbUploadNow();
+                            });
+                        }
+                        st.textContent = "❌ 업로드 실패! 갤러리를 다시 열 필요 없이 [🔄 바로 재시도]를 눌러주세요.";
                         st.style.color = "#fda4af";
                     } else if (dirCustomThumb.shareUrl) {
                         ov.className = "slot-overlay-badge hidden";
@@ -3684,6 +3899,7 @@
                     }
                 } else {
                     img.classList.add("hidden"); ph.classList.remove("hidden"); clr.classList.add("hidden");
+                    if (rty) rty.classList.add("hidden");
                     ov.className = "slot-overlay-badge hidden";
                     st.textContent = "기본 썸네일 사용 중"; st.style.color = "#94a3b8";
                 }
@@ -3725,7 +3941,9 @@
                     if (cur.status === "uploading") {
                         ovHtml = '<div class="slot-overlay-badge uploading">⏳ 업로드 중...</div>';
                     } else if (cur.status === "error") {
-                        ovHtml = '<div class="slot-overlay-badge failed">⚠️ 업로드 실패<br>눌러서 재선택</div>';
+                        ovHtml = '<div class="slot-overlay-badge failed"><div>⚠️ 업로드 실패</div>' +
+                            (cur.preview ? '<button type="button" data-retry-k="' + s.key + '" class="dir-retry-p retry-overlay-btn">🔄 바로 재시도</button>' : '<div style="margin-top:3px;">눌러서 재선택</div>') +
+                            '</div>';
                     }
                     return '<div class="dir-slot-card ' + cardCls + '">' +
                         '<div style="display:flex;align-items:center;justify-content:space-between;gap:4px;">' +
@@ -3799,6 +4017,41 @@
                     });
                 }
 
+                var rBtns = grid.querySelectorAll(".dir-retry-p");
+                for (var ri = 0; ri < rBtns.length; ri++) {
+                    rBtns[ri].addEventListener("click", function (ev) {
+                        ev.preventDefault();
+                        ev.stopPropagation();
+                        var k = this.getAttribute("data-retry-k");
+                        var curItem = dirCustomPhotos[k];
+                        if (!curItem || !curItem.preview || curItem.status === "uploading") return;
+                        var ownerCode = activeMember ? activeMember.code : "";
+                        var errEl = document.getElementById("dirPhotoErr");
+                        if (errEl) errEl.classList.add("hidden");
+                        var dataUrl = curItem.preview;
+                        dirCustomPhotos[k] = { preview: dataUrl, shareUrl: "", status: "uploading", errMsg: "" };
+                        renderDirPhotoGrid();
+                        toast("🔄 사진을 다시 업로드하고 있습니다...");
+                        uploadToImgBB(dataUrl, function (url, ok, reason) {
+                            if (!activeMember || activeMember.code !== ownerCode) return;
+                            if (!dirCustomPhotos[k]) return;
+                            if (ok && url) {
+                                dirCustomPhotos[k] = { preview: dataUrl, shareUrl: url, status: "ok", errMsg: "" };
+                                saveDirForm(true); renderDirPhotoGrid();
+                                toast("✅ 사진 재시도 업로드 확정 완료!");
+                            } else {
+                                var msg = reason === "TIMEOUT"
+                                    ? "⚠️ 사진 업로드 시간 초과 — [🔄 바로 재시도]를 다시 눌러주세요."
+                                    : "⚠️ 사진 업로드 실패 — [🔄 바로 재시도]를 다시 눌러주세요.";
+                                dirCustomPhotos[k] = { preview: dataUrl, shareUrl: "", status: "error", errMsg: msg };
+                                if (errEl) { errEl.textContent = msg; errEl.classList.remove("hidden"); }
+                                renderDirPhotoGrid();
+                                toast(msg);
+                            }
+                        });
+                    });
+                }
+
                 var dBtns = grid.querySelectorAll(".dir-del-p");
                 for (var di = 0; di < dBtns.length; di++) {
                     dBtns[di].addEventListener("click", function () {
@@ -3854,6 +4107,15 @@
                 dirCustomThumb = u ? { preview: u, shareUrl: u, status: "ok", errMsg: "" } : { preview: "", shareUrl: "", status: "idle", errMsg: "" };
                 saveDirForm(true); syncThumbUi(); syncUploadLockUi();
             });
+
+            var rtyThumbBtn = document.getElementById("dirRetryThumbBtn");
+            if (rtyThumbBtn) rtyThumbBtn.addEventListener("click", retryThumbUploadNow);
+            var stPrevBtn = document.getElementById("stickyPreviewBtn");
+            if (stPrevBtn) stPrevBtn.addEventListener("click", function () { document.getElementById("previewParentBtn").click(); });
+            var stKakaoBtn = document.getElementById("stickyKakaoBtn");
+            if (stKakaoBtn) stKakaoBtn.addEventListener("click", function () { document.getElementById("shareKakaoNowBtn").click(); });
+            var stCopyBtn = document.getElementById("stickyCopyBtn");
+            if (stCopyBtn) stCopyBtn.addEventListener("click", function () { document.getElementById("copyParentLinkBtn").click(); });
 
             document.getElementById("dirClearThumbBtn").addEventListener("click", function () {
                 dirCustomThumb = { preview: "", shareUrl: "", status: "idle", errMsg: "" };
@@ -4209,6 +4471,7 @@
                     document.getElementById("authFeedback").classList.add("hidden");
                     document.getElementById("dirWelcomeText").textContent = effectiveRec.dojang + (effectiveRec.master ? " (" + effectiveRec.master + " 관장님)" : "") + " 인증 완료";
                     box.classList.remove("hidden");
+                    syncStickyBarUi();
                     if (activePwdHash) { syncDirFormFromCloud(effectiveRec.code, effectiveRec); scheduleServerHmacPrefetch(true); loadDirStatsAndReplies(false); }
                     else { saveDirForm(); }
                     toast("✅ " + effectiveRec.dojang + " 정회원 인증 완료! (캠페인 " + A.campaignId + " 격리됨)");
@@ -4322,6 +4585,7 @@
                 document.getElementById("authFeedback").classList.add("hidden");
                 document.getElementById("dirWelcomeText").textContent = "별하가람합기월드 (정규화 관장님) 시뮬레이터 체험 인증 완료";
                 document.getElementById("dirUnlockedBox").classList.remove("hidden");
+                syncStickyBarUi();
                 loadDirStatsAndReplies(false);
                 toast("🧪 V29 열람통계 · 인앱 답장함 · 세로사진 블러 폼이 열렸습니다!");
             });
