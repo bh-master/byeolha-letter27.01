@@ -168,8 +168,6 @@
                 if (rawCode && rawDojang) {
                     if (rawSv === "3") {
                         isSigValid = Boolean(rawSig && /^[0-9a-f]{16}$/i.test(rawSig));
-                    } else if (rawSv === "3") {
-                        isSigValid = Boolean(rawSig && /^[0-9a-f]{8,64}$/i.test(rawSig));
                     } else if (rawSv === "2") {
                         isSigValid = Boolean(rawSig && rawSig === computeSigV2({
                             code: rawCode, dojang: rawDojang, master: rawMaster,
@@ -194,6 +192,7 @@
                 code: mode === "parent" ? (rawCode || rawShortK) : "",
                 dojang: mode === "parent" ? (rawDojang || (isShortLinkValid ? "편지를 불러오는 중..." : "")) : "",
                 master: mode === "parent" ? rawMaster : "",
+                signedMaster: mode === "parent" ? rawMaster : "",
                 phone: mode === "parent" ? rawPhone : "",
                 chatUrl: mode === "parent" ? rawChat : "",
                 bandUrl: mode === "parent" ? rawBand : "",
@@ -1343,7 +1342,6 @@
             var CACHE_PREFIX_CAMP = "bh_camp_" + A.campaignId + "_";
             var CACHE_LEGACY_FORM = "bh_dawn_form_v11_";
             var CACHE_LAST_CODE = "bh_dawn_last_code_v18";
-            var CACHE_SHORT_MAP = "bh_short_url_cache_v1";
 
             function ensureKakaoInit() {
                 if (A.kakaoJsKey && window.Kakao && !window.Kakao.isInitialized()) {
@@ -1444,61 +1442,9 @@
             }
 
             var canarySentMap = {};
-            // [🔒 V25 HOTFIX: 네이버 밴드·카카오·SNS 링크 미리보기 봇 오탐 차단]
-
-            // [🔒 V25 HOTFIX: 관장님 인증 세션 토큰 & 비밀번호 해시 안전 보관기 (사진 업로드·미리보기 공용)]
-
-            // [🔒 V25 HOTFIX: 네이버 밴드·카카오·SNS 링크 미리보기 봇 오탐 차단]
             function isLinkPreviewBotEnv() {
                 var ua = String(navigator.userAgent || "");
                 return /Yeti|Naver|Daum|Kakao|kakaotalk-scrap|facebookexternalhit|Facebot|Twitterbot|Slackbot|Discordbot|LinkedInBot|WhatsApp|TelegramBot|Googlebot|bingbot|crawler|spider/i.test(ua);
-            }
-
-            // [🔒 V25 HOTFIX: 관장님 인증 세션 토큰 & 비밀번호 해시 안전 보관기 (사진 업로드·미리보기 공용)]
-            var dirSessionTokenV25 = "";
-            var dirPwdHashV25 = "";
-            function saveDirSessionV25(code, tok, pHash) {
-                if (tok) dirSessionTokenV25 = String(tok).trim();
-                if (pHash) dirPwdHashV25 = String(pHash).trim().toLowerCase();
-                try {
-                    if (dirSessionTokenV25) sessionStorage.setItem("bh_letter_dir_tok_v25_" + String(code || "").toUpperCase(), dirSessionTokenV25);
-                } catch (e) {}
-            }
-            function getDirSessionTokenV25(code) {
-                if (dirSessionTokenV25) return dirSessionTokenV25;
-                try {
-                    var saved = sessionStorage.getItem("bh_letter_dir_tok_v25_" + String(code || (activeMember && activeMember.code) || A.code || "").toUpperCase()) || "";
-                    if (saved) { dirSessionTokenV25 = saved; return saved; }
-                } catch (e) {}
-                return "";
-            }
-            function ensureLetterDirectorTokenV25(forceRefresh) {
-                var code = String((activeMember && activeMember.code) || A.code || "").trim().toUpperCase();
-                if (!code || !A.workerUrl) return Promise.resolve("");
-                if (!forceRefresh) {
-                    var existing = getDirSessionTokenV25(code);
-                    if (existing) return Promise.resolve(existing);
-                }
-                if (!dirPwdHashV25) return Promise.resolve("");
-                var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
-                var tm = ctrl ? setTimeout(function () { try { ctrl.abort(); } catch (e) {} }, 4500) : null;
-                return fetch(A.workerUrl, {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ taskType: "issue_session", gymCode: code, code: code, pwdHash: dirPwdHashV25 }),
-                    signal: ctrl ? ctrl.signal : undefined
-                }).then(function (r) {
-                    if (tm) clearTimeout(tm);
-                    if (!r || !r.ok) return "";
-                    return r.json().then(function (d) {
-                        var tok = (d && (d.sessionToken || d.directorToken || d.token)) ? String(d.sessionToken || d.directorToken || d.token).trim() : "";
-                        if (tok) saveDirSessionV25(code, tok, dirPwdHashV25);
-                        return tok;
-                    }).catch(function () { return ""; });
-                }).catch(function () {
-                    if (tm) clearTimeout(tm);
-                    return "";
-                });
             }
 
             function sendSilentCanary(reason, attemptedCode) {
@@ -2013,84 +1959,59 @@
             }
 
             function loadRemoteScriptIfNeeded() {
+                if (A.isShortLink && !A._shortResolved) return resolveShortLinkIfNeeded();
                 if (!A.serverlessThin || CUES.length > 0) return Promise.resolve(true);
                 if (remoteScriptPromise) return remoteScriptPromise;
-                // [🔒 V25 HOTFIX: 관장님 미리보기 진입 시 빈 sv/sig(SV0) 전송 원천 차단]
-                if (A.isPreviewFromDirector && (!A.sv || !A.sig) && A.code && A.dojang) {
-                    A.sv = "2";
-                    A.sig = A.computeSigV2({
-                        code: A.code, dojang: A.dojang, master: A.master || "",
-                        band: A.bandUrl || "", phone: A.phone || "", chat: A.chatUrl || "",
-                        packedImgs: A.packedImgs || ""
-                    });
-                }
-                var activeTok = getDirSessionTokenV25(A.code);
-                var sendFetchOnce = function (tokVal) {
-                    var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
-                    var tm = ctrl ? setTimeout(function () { try { ctrl.abort(); } catch (e) {} }, 6500) : null;
-                    return fetch(A.workerUrl, {
-                        method: "POST",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({
-                            taskType: "letter_fetch_script",
-                            campaignId: A.campaignId,
-                            code: A.code,
-                            gymCode: A.code,
-                            dojang: A.dojang,
-                            master: A.master,
-                            band: A.bandUrl,
-                            phone: A.phone,
-                            chat: A.chatUrl,
-                            packedImgs: A.packedImgs || "",
-                            sv: A.sv || "2",
-                            sig: A.sig || "",
-                            isPreview: Boolean(A.isPreviewFromDirector),
-                            sessionToken: tokVal || "",
-                            directorToken: tokVal || "",
-                            token: tokVal || "",
-                            pwdHash: A.isPreviewFromDirector ? (dirPwdHashV25 || "") : ""
-                        }),
-                        signal: ctrl ? ctrl.signal : undefined
-                    }).then(function (r) {
-                        if (tm) clearTimeout(tm);
-                        return r;
-                    }).catch(function (err) {
-                        if (tm) clearTimeout(tm);
-                        throw err;
-                    });
-                };
-
-                remoteScriptPromise = (A.isPreviewFromDirector && !activeTok ? ensureLetterDirectorTokenV25(false) : Promise.resolve(activeTok))
-                    .then(function (tok) { return sendFetchOnce(tok); })
-                    .then(function (r) {
-                        if (r && (r.status === 401 || r.status === 403) && A.isPreviewFromDirector && dirPwdHashV25) {
-                            return ensureLetterDirectorTokenV25(true).then(function (freshTok) { return sendFetchOnce(freshTok); });
-                        }
-                        return r;
-                    })
-                    .then(function (r) {
-                        if (!r || !r.ok) {
-                            if (r && (r.status === 401 || r.status === 403) && !A.isPreviewFromDirector && A.sv === "3") {
-                                showBlocked("🔒 링크 서명이 유효하지 않습니다", "임의로 수정되었거나 만료된 편지 링크입니다. 관장님께 새 링크를 요청해 주세요.");
+                var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+                var tm = ctrl ? setTimeout(function () { try { ctrl.abort(); } catch (e) {} }, 6500) : null;
+                var signedMasterVal = (A.signedMaster !== undefined) ? A.signedMaster : (A.master || "");
+                remoteScriptPromise = fetch(A.workerUrl, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        taskType: "letter_fetch_script",
+                        campaignId: A.campaignId,
+                        code: A.code,
+                        dojang: A.dojang,
+                        master: signedMasterVal,
+                        band: A.bandUrl,
+                        phone: A.phone,
+                        chat: A.chatUrl,
+                        packedImgs: A.packedImgs || "",
+                        sv: A.sv || "",
+                        sig: A.sig || "",
+                        pwdHash: (typeof activePwdHash === "string" && activePwdHash) ? activePwdHash : ""
+                    }),
+                    signal: ctrl ? ctrl.signal : undefined
+                }).then(function (r) {
+                    if (tm) clearTimeout(tm);
+                    if (r && r.status === 403) {
+                        return r.json().catch(function () { return {}; }).then(function (errJson) {
+                            if (!A.isPreviewFromDirector) {
+                                showBlocked(
+                                    "🔒 서버 보안 서명 검증에 실패한 링크입니다",
+                                    (errJson && errJson.error) || "임의로 변조되었거나 사용이 중지된 도장 링크입니다."
+                                );
                             }
-                            throw new Error("HTTP_" + (r ? r.status : 0));
-                        }
-                        return r.json();
-                    })
-                    .then(function (j) {
-                        if (j && j.ok && Array.isArray(j.cues) && j.cues.length > 0) {
-                            CUES = j.cues;
-                            if (Array.isArray(j.warmKeywords)) WARM_KEYWORDS = j.warmKeywords;
-                            recomputeCueTimings();
-                            renderFullModal();
-                            return true;
-                        }
-                        throw new Error("EMPTY");
-                    })
-                    .catch(function () {
-                        remoteScriptPromise = null;
-                        return false;
-                    });
+                            throw new Error("FORBIDDEN_403");
+                        });
+                    }
+                    if (!r || !r.ok) throw new Error("HTTP_" + (r ? r.status : 0));
+                    return r.json();
+                }).then(function (j) {
+                    if (j && j.ok && Array.isArray(j.cues) && j.cues.length > 0) {
+                        CUES = j.cues;
+                        if (Array.isArray(j.warmKeywords)) WARM_KEYWORDS = j.warmKeywords;
+                        recomputeCueTimings();
+                        renderFullModal();
+                        return true;
+                    }
+                    throw new Error("EMPTY");
+                }).catch(function () {
+                    if (tm) clearTimeout(tm);
+                    remoteScriptPromise = null;
+                    return false;
+                });
                 return remoteScriptPromise;
             }
 
@@ -2761,7 +2682,6 @@
                     preloadAllScenePhotos();
                     renderFullModal();
                     if (A.isShortLink && !A._shortResolved) { resolveShortLinkIfNeeded(); }
-                    else if (A.isShortLink && !A._shortResolved) { resolveShortLinkIfNeeded(); }
                     else if (A.serverlessThin && !CUES.length) { loadRemoteScriptIfNeeded(); }
                 }
             }
@@ -3457,47 +3377,27 @@
                     syncUploadLockUi();
                     var wb64 = dataUrl.replace(/^data:image\/[a-zA-Z]+;base64,/, "");
                     var curCode = activeMember ? activeMember.code : "";
+                    var wCtrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+                    var wTm = wCtrl ? setTimeout(function () { try { wCtrl.abort(); } catch (e) {} }, 14000) : null;
                     var wDone = false;
                     function wFin(url, ok, rsn) {
                         if (wDone) return;
                         wDone = true;
+                        if (wTm) clearTimeout(wTm);
                         pendingUploads = Math.max(0, pendingUploads - 1);
                         onDone(url, ok, rsn);
                         syncUploadLockUi();
                     }
-                    function postImgOnce(tokVal) {
-                        var wCtrl = typeof AbortController !== "undefined" ? new AbortController() : null;
-                        var wTm = wCtrl ? setTimeout(function () { try { wCtrl.abort(); } catch (e) {} }, 12000) : null;
-                        return fetch(A.workerUrl, {
-                            method: "POST",
-                            headers: { "Content-Type": "application/json" },
-                            body: JSON.stringify({
-                                taskType: "letter_upload_img",
-                                code: curCode,
-                                gymCode: curCode,
-                                sessionToken: tokVal || "",
-                                directorToken: tokVal || "",
-                                token: tokVal || "",
-                                pwdHash: dirPwdHashV25 || "",
-                                image: wb64
-                            }),
-                            signal: wCtrl ? wCtrl.signal : undefined
-                        }).then(function (r) {
-                            if (wTm) clearTimeout(wTm);
-                            return r;
-                        }).catch(function (err) {
-                            if (wTm) clearTimeout(wTm);
-                            throw err;
-                        });
-                    }
-                    // [🔒 V25 HOTFIX: 토큰 없으면 즉시 발급 후 업로드 + 401 시 1회 자동 재시도]
-                    ensureLetterDirectorTokenV25(false).then(function (tok) {
-                        return postImgOnce(tok);
-                    }).then(function (r) {
-                        if (r && r.status === 401 && dirPwdHashV25) {
-                            return ensureLetterDirectorTokenV25(true).then(function (freshTok) { return postImgOnce(freshTok); });
-                        }
-                        return r;
+                    fetch(A.workerUrl, {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                            taskType: "letter_upload_img",
+                            code: curCode,
+                            pwdHash: activePwdHash || "",
+                            image: wb64
+                        }),
+                        signal: wCtrl ? wCtrl.signal : undefined
                     }).then(function (r) {
                         if (!r || !r.ok) throw new Error("HTTP_" + (r ? r.status : 0));
                         return r.json();
@@ -3509,36 +3409,7 @@
                     });
                     return;
                 }
-                pendingUploads++;
-                syncUploadLockUi();
-                var b64 = dataUrl.replace(/^data:image\/[a-zA-Z]+;base64,/, "");
-                var fd = new FormData();
-                fd.append("image", b64);
-                var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
-                var timerId = ctrl ? setTimeout(function () { try { ctrl.abort(); } catch (e) {} }, 12000) : null;
-                var settled = false;
-                function finish(url, ok, reason) {
-                    if (settled) return;
-                    settled = true;
-                    if (timerId) clearTimeout(timerId);
-                    pendingUploads = Math.max(0, pendingUploads - 1);
-                    onDone(url, ok, reason);
-                    syncUploadLockUi();
-                }
-                fetch("https://api.imgbb.com/1/upload?key=" + encodeURIComponent(A.imgbbKey), {
-                    method: "POST",
-                    body: fd,
-                    signal: ctrl ? ctrl.signal : undefined
-                }).then(function (r) {
-                    if (!r.ok) throw new Error("HTTP_" + r.status);
-                    return r.json();
-                }).then(function (j) {
-                    if (j && j.success && j.data && j.data.url) finish(j.data.url, true, "OK");
-                    else finish("", false, "API_FAIL");
-                }).catch(function (err) {
-                    var isAbort = err && err.name === "AbortError";
-                    finish("", false, isAbort ? "TIMEOUT" : "NETWORK");
-                });
+                onDone("", false, "NO_KEY");
             }
 
             // [V27 3순위] 2단 분리 저장 (로컬 즉시 저장 + Firebase 클라우드 자동 동기화)
@@ -3599,6 +3470,18 @@
                 }).then(function (j) {
                     if (!activeMember || activeMember.code !== ownerCode) return;
                     if (j && j.ok) {
+                        // [V31 완치 4] 서버 저장 시각(savedAt)을 로컬 저장소에 기준 시각으로 각인 (기기 시계 오차 원천 차단)
+                        var srvTs = Number(j.savedAt || 0);
+                        if (srvTs > 0) {
+                            snap.profile.serverSavedAt = srvTs;
+                            snap.profile.updatedAt = srvTs;
+                            snap.campaign.serverSavedAt = srvTs;
+                            snap.campaign.updatedAt = srvTs;
+                            try {
+                                localStorage.setItem(CACHE_PREFIX_PROFILE + ownerCode, JSON.stringify(snap.profile));
+                                localStorage.setItem(CACHE_PREFIX_CAMP + ownerCode, JSON.stringify(snap.campaign));
+                            } catch (e) {}
+                        }
                         setCloudSyncBadge("☁️ PC·모바일 클라우드 동기화 완료", "#6ee7b7");
                     } else {
                         setCloudSyncBadge("💾 이 기기에 안전 저장됨", "#a7f3d0");
@@ -3653,13 +3536,15 @@
                     var localP = null, localC = null;
                     try { localP = JSON.parse(localStorage.getItem(CACHE_PREFIX_PROFILE + code) || "null"); } catch (e) {}
                     try { localC = JSON.parse(localStorage.getItem(CACHE_PREFIX_CAMP + code) || "null"); } catch (e) {}
-                    var localPTime = Number((localP && localP.updatedAt) || 0);
-                    var localCTime = Number((localC && localC.updatedAt) || 0);
+                    // [V31 완치 4] 기기 시계 대신 서버 기준 저장 시각(serverSavedAt)으로 비교
+                    var localPTime = Number((localP && localP.serverSavedAt) || 0);
+                    var localCTime = Number((localC && localC.serverSavedAt) || 0);
                     var cloudP = j.profile && typeof j.profile === "object" ? j.profile : null;
                     var cloudC = j.campaign && typeof j.campaign === "object" ? j.campaign : null;
                     var restoredAny = false;
 
                     if (cloudP && (Number(cloudP.updatedAt || 0) >= localPTime || !localP)) {
+                        cloudP.serverSavedAt = Number(cloudP.updatedAt || Date.now());
                         if (cloudP.master) document.getElementById("dirMasterInput").value = String(cloudP.master).trim();
                         if (cloudP.band !== undefined) document.getElementById("dirBandInput").value = String(cloudP.band || "");
                         if (cloudP.phone !== undefined) document.getElementById("dirPhoneInput").value = String(cloudP.phone || "");
@@ -3668,6 +3553,7 @@
                         restoredAny = true;
                     }
                     if (cloudC && (Number(cloudC.updatedAt || 0) >= localCTime || !localC)) {
+                        cloudC.serverSavedAt = Number(cloudC.updatedAt || Date.now());
                         dirCustomThumb = cloudC.thumbUrl
                             ? { preview: cloudC.thumbUrl, shareUrl: cloudC.thumbUrl, status: "ok", errMsg: "" }
                             : { preview: "", shareUrl: "", status: "idle", errMsg: "" };
@@ -4107,24 +3993,6 @@
                 return base + "?" + p.toString();
             }
 
-            // [V18 완치 4] is.gd 단축 링크 로컬 캐싱 + 3.5초 안전 폴백
-            function getShortCacheMap() {
-                try {
-                    var raw = localStorage.getItem(CACHE_SHORT_MAP);
-                    var obj = raw ? JSON.parse(raw) : {};
-                    return (obj && typeof obj === "object") ? obj : {};
-                } catch (e) { return {}; }
-            }
-            function saveShortCache(longUrl, shortUrl) {
-                try {
-                    var m = getShortCacheMap();
-                    var keys = Object.keys(m);
-                    if (keys.length > 30) delete m[keys[0]];
-                    m[longUrl] = shortUrl;
-                    localStorage.setItem(CACHE_SHORT_MAP, JSON.stringify(m));
-                } catch (e) {}
-            }
-
             function shortenUrlAuto(longUrl, onDone) {
                 var useShortEl = document.getElementById("useShortUrlChk");
                 if (useShortEl && !useShortEl.checked) {
@@ -4265,9 +4133,7 @@
                         if (!r || !r.ok) return { ok: false, reason: "WORKER_HTTP_" + (r ? r.status : 0), auth: null, ovr: null };
                         return r.json().then(function (d) {
                             if (d && d.ok) {
-                                var tok = d.sessionToken || d.directorToken || d.token || "";
-                                if (tok) saveDirSessionV25(wSafeCode, tok, enteredPwdHash || "");
-                                return { ok: true, auth: d.auth || null, ovr: d.ovr || null, sessionToken: tok };
+                                return { ok: true, auth: d.auth || null, ovr: d.ovr || null };
                             }
                             return { ok: false, reason: "WORKER_FAIL", auth: null, ovr: null };
                         }).catch(function () { return { ok: false, reason: "WORKER_JSON", auth: null, ovr: null }; });
@@ -4349,9 +4215,7 @@
                 };
 
                 if (!A.requireDirPassword) {
-                    saveDirSessionV25((rec && rec.code) || code, (cloudRes && cloudRes.sessionToken) || "", (typeof enteredHash !== "undefined" ? enteredHash : hashGymPassword(code, enteredPw)));
-                    if (!getDirSessionTokenV25((rec && rec.code) || code)) { ensureLetterDirectorTokenV25(false); }
-                    finishUnlock(rec);
+                    finishUnlock(rec, "");
                     return;
                 }
 
@@ -4568,6 +4432,7 @@
                 A.code = activeMember.code;
                 A.dojang = activeMember.dojang;
                 A.master = mRawPrev || activeMember.master || "";
+                A.signedMaster = mParamPrev;
                 A.bandUrl = A.sanitizeUrl(document.getElementById("dirBandInput").value);
                 A.phone = document.getElementById("dirPhoneInput").value.replace(/[^0-9]/g, "").slice(0, 13);
                 A.chatUrl = A.sanitizeUrl(document.getElementById("dirChatInput").value);
