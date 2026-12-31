@@ -958,6 +958,30 @@
         }
         /* ===== [/V32 모바일 실기기 UX 4종 업그레이드 CSS] ===== */
 
+        
+        /* ===== [🎬 V33 방송 동영상 전문편집자 마스터링 CSS] ===== */
+        .lens-flare, .warm-bottom-glow {
+            transition: opacity 2.2s ease, transform 2.4s ease, filter 2.2s ease;
+        }
+        .cinema-box.climax-active .lens-flare {
+            opacity: 0.84 !important;
+            filter: brightness(1.24) saturate(1.18);
+        }
+        .cinema-box.climax-active .warm-bottom-glow {
+            opacity: 0.82 !important;
+            filter: brightness(1.26) saturate(1.2);
+        }
+        .photo-stage-slot {
+            transition: max-height 1.15s cubic-bezier(0.22, 1, 0.36, 1), margin-bottom 1.15s cubic-bezier(0.22, 1, 0.36, 1), opacity 1.05s ease, transform 1.15s ease !important;
+        }
+        .story-area.ending-active .photo-stage-slot {
+            transform: scale(0.96);
+        }
+        .end-card {
+            animation: mistLineReveal 1.35s cubic-bezier(0.16, 1, 0.3, 1) forwards !important;
+        }
+        /* ===== [/V33 방송 동영상 전문편집자 마스터링 CSS] ===== */
+
         /* ===== [/V23 BROADCAST MASTER UPGRADE CSS] ===== */
 
     </style>
@@ -1780,6 +1804,8 @@
 
             // 2. FULL-BLEED BROADCAST FILM ATMOSPHERE ENGINE
             var filmMode = "arrive";
+            var isClimaxCut = false;
+            var climaxGlow = 0;
             var filmCv = document.getElementById("filmCanvas");
             var filmCx = filmCv ? filmCv.getContext("2d") : null;
             var filmOrbs = [];
@@ -1811,7 +1837,8 @@
                     filmCx.clearRect(0, 0, w, h);
 
                     filmCx.save();
-                    var rayAlpha = filmMode === "dojang" || filmMode === "sunrise" ? 0.11 : 0.065;
+                    climaxGlow += ((isClimaxCut ? 1 : 0) - climaxGlow) * 0.028;
+                    var rayAlpha = (filmMode === "dojang" || filmMode === "sunrise" ? 0.11 : 0.065) * (1 + climaxGlow * 0.34);
                     for (var rIdx = 0; rIdx < 3; rIdx++) {
                         var sway = Math.sin(filmTime * 0.45 + rIdx * 1.6) * 24;
                         var rx = w * (0.14 + rIdx * 0.28) + sway;
@@ -1864,20 +1891,22 @@
                         if (o.x > 1.08) o.x = -0.08;
 
                         var px = o.x * w, py = o.y * h;
-                        var alpha = o.big
+                        var baseAlpha = o.big
                             ? (0.04 + (Math.sin(o.ph) + 1) * 0.032)
                             : (0.2 + (Math.sin(o.ph * 1.4) + 1) * 0.18);
+                        var alpha = Math.min(0.88, baseAlpha * (1 + climaxGlow * 0.28));
+                        var drawR = o.r * (1 + climaxGlow * (o.big ? 0.24 : 0.16));
 
                         if (o.big) {
-                            var gb = filmCx.createRadialGradient(px, py, 0, px, py, o.r);
+                            var gb = filmCx.createRadialGradient(px, py, 0, px, py, drawR);
                             gb.addColorStop(0, "rgba(255, 226, 174, " + alpha.toFixed(3) + ")");
                             gb.addColorStop(0.6, "rgba(242, 178, 108, " + (alpha * 0.45).toFixed(3) + ")");
                             gb.addColorStop(1, "rgba(242, 178, 108, 0)");
                             filmCx.fillStyle = gb;
-                            filmCx.beginPath(); filmCx.arc(px, py, o.r, 0, 6.28); filmCx.fill();
+                            filmCx.beginPath(); filmCx.arc(px, py, drawR, 0, 6.28); filmCx.fill();
                         } else {
                             filmCx.fillStyle = "rgba(255, 236, 196, " + alpha.toFixed(3) + ")";
-                            filmCx.beginPath(); filmCx.arc(px, py, o.r, 0, 6.28); filmCx.fill();
+                            filmCx.beginPath(); filmCx.arc(px, py, drawR, 0, 6.28); filmCx.fill();
                         }
                     }
                 }
@@ -1934,13 +1963,26 @@
             function buildMistRevealHtml(rawText) {
                 var resolved = resolveCueText(rawText);
                 var lines = resolved.split("\n");
-                var out = [], step = 0;
+                var out = [], step = 0, accDelay = 0.28, prevLineLen = 0, prevHadEllipsis = false, prevHadComma = false, prevHadPeriod = false, hadSpacerBefore = false;
                 for (var i = 0; i < lines.length; i++) {
                     var ln = lines[i];
-                    if (!ln.trim()) {
+                    var trimmed = ln.trim();
+                    if (!trimmed) {
                         out.push('<span class="reveal-spacer"></span>');
+                        hadSpacerBefore = true;
                         continue;
                     }
+                    if (step > 0) {
+                        // 직전 줄의 글자 수와 문장부호에 따라 0.72초 ~ 1.48초 호흡 리듬 자동 계산
+                        var gap = 0.72 + Math.min(0.46, prevLineLen * 0.024);
+                        if (prevHadEllipsis) gap += 0.28;
+                        else if (prevHadPeriod) gap += 0.14;
+                        else if (prevHadComma) gap += 0.08;
+                        if (hadSpacerBefore) gap += 0.22;
+                        gap = Math.max(0.72, Math.min(1.48, gap));
+                        accDelay += gap;
+                    }
+                    hadSpacerBefore = false;
                     var safe = ln.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
                     for (var k = 0; k < WARM_KEYWORDS.length; k++) {
                         var kw = WARM_KEYWORDS[k];
@@ -1948,11 +1990,14 @@
                             safe = safe.split(kw).join('<span class="warm-hl">' + kw + '</span>');
                         }
                     }
-                    var delay = (0.28 + step * 1.02).toFixed(2);
-                    out.push('<span class="reveal-line" style="animation-delay:' + delay + 's">' + safe + '</span>');
+                    out.push('<span class="reveal-line" style="animation-delay:' + accDelay.toFixed(2) + 's">' + safe + '</span>');
+                    prevLineLen = trimmed.replace(/\s+/g, "").length;
+                    prevHadEllipsis = /…|\.\./.test(trimmed);
+                    prevHadComma = /,$/.test(trimmed);
+                    prevHadPeriod = /[.?!]$/.test(trimmed) && !prevHadEllipsis;
                     step++;
                 }
-                return { html: out.join(""), lineCount: step };
+                return { html: out.join(""), lineCount: step, lastDelay: accDelay };
             }
 
             // 3. ALL-DIRECTOR UNIVERSAL 2027.01 LETTER
@@ -2145,7 +2190,7 @@
             var bgmPauseTimer = null, bgmCycleEndCtxTime = 0, hammerNoiseBuf = null;
             var isMuted = false, isPaused = false;
             var playToken = 0, rafId = null, curCue = -1, lastPhotoSrc = "";
-            var cueFadeTimer = null, photoSwapTimer = null;
+            var cueFadeTimer = null, photoSwapTimer = null, endingHoldTimer = null;
             var bgmStartMs = 0, bgmElapsed = 0;
             var ostIntensity = 0;
 
@@ -2536,6 +2581,7 @@
                 if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
                 if (cueFadeTimer) { clearTimeout(cueFadeTimer); cueFadeTimer = null; }
                 if (photoSwapTimer) { clearTimeout(photoSwapTimer); photoSwapTimer = null; }
+                if (endingHoldTimer) { clearTimeout(endingHoldTimer); endingHoldTimer = null; }
             }
 
             var activePhotoDeck = "A";
@@ -2622,8 +2668,9 @@
                 var c = CUES[idx];
                 ostIntensity = c.lvl || 0;
                 filmMode = c.art || "sunrise";
+                isClimaxCut = Boolean(c.climax);
                 var cBox = document.getElementById("cinemaBox");
-                cBox.className = "cinema-box playing " + c.mood;
+                cBox.className = "cinema-box playing " + c.mood + (isClimaxCut ? " climax-active" : "");
 
                 updateScenePhoto(c.art, c.lbl);
 
@@ -2645,7 +2692,7 @@
                     var sg = document.getElementById("subSign");
                     if (c.isFinal) {
                         updateSignatureTexts();
-                        var signDelay = (0.55 + built.lineCount * 1.02).toFixed(2);
+                        var signDelay = ((built.lastDelay || (0.28 + built.lineCount * 1.0)) + 0.85).toFixed(2);
                         sg.style.animationDelay = signDelay + "s";
                         sg.classList.remove("hidden");
                     } else {
@@ -2655,7 +2702,7 @@
                 }, 280);
             }
 
-            function showEndCard() {
+            function revealEndCardNow() {
                 trackLetterEvent("complete");
                 var endEl = document.getElementById("endCard");
                 var wasHidden = endEl.classList.contains("hidden");
@@ -2671,8 +2718,24 @@
                 if (wasHidden && storyEl) {
                     setTimeout(function () {
                         try { storyEl.scrollTo({ top: storyEl.scrollHeight, behavior: "smooth" }); } catch (e) {}
-                    }, 120);
+                    }, 220);
                 }
+            }
+
+            // [🎬 V33 편집 2] 일반 재생 엔딩 도달 시 마지막 서명을 음미할 1.8초 여운(Silence Hold) 후 부드럽게 등장
+            function showEndCard(immediate) {
+                var endEl = document.getElementById("endCard");
+                if (!endEl || !endEl.classList.contains("hidden")) return;
+                if (immediate === true) {
+                    if (endingHoldTimer) { clearTimeout(endingHoldTimer); endingHoldTimer = null; }
+                    revealEndCardNow();
+                    return;
+                }
+                if (endingHoldTimer) return;
+                endingHoldTimer = setTimeout(function () {
+                    endingHoldTimer = null;
+                    revealEndCardNow();
+                }, 1800);
             }
 
             function syncRatio(r, cur, tot) {
@@ -2697,6 +2760,7 @@
                 var startSec = CUE_RANGES[targetIdx].startSec + 0.05;
                 bgmElapsed = startSec;
                 bgmStartMs = performance.now() - bgmElapsed * 1000;
+                if (endingHoldTimer) { clearTimeout(endingHoldTimer); endingHoldTimer = null; }
                 if (targetIdx < CUES.length - 1) {
                     document.getElementById("endCard").classList.add("hidden");
                     var stEl = document.getElementById("storyArea");
@@ -2900,13 +2964,13 @@
                 jumpToCueIndex(Math.max(0, curCue - 1));
             });
             document.getElementById("nextCueBtn").addEventListener("click", function () {
-                if (curCue >= CUES.length - 1) { showEndCard(); }
+                if (curCue >= CUES.length - 1) { showEndCard(true); }
                 else { jumpToCueIndex(curCue + 1); }
             });
             document.getElementById("skipEndBtn").addEventListener("click", function () {
                 if (!CUES.length) return;
                 jumpToCueIndex(CUES.length - 1);
-                showEndCard();
+                showEndCard(true);
                 setTimeout(function () {
                     var sg = document.getElementById("subSign");
                     if (sg) { sg.style.animationDelay = "0.25s"; sg.classList.remove("hidden"); }
@@ -4646,46 +4710,54 @@
                 var diagEl = document.getElementById("kakaoShareDiag");
                 if (diagEl) diagEl.classList.add("hidden");
 
-                var url = buildParentUrl();
+                var btn = this;
                 var customThumb = (A.allowDirThumb && dirCustomThumb.status === "ok" && dirCustomThumb.shareUrl) ? dirCustomThumb.shareUrl : A.defaultOgImage;
-                var diagReason = "";
+                btn.disabled = true;
+                btn.textContent = "⚡ 초단축 보안 링크 생성 중...";
 
-                if (!A.kakaoJsKey) {
-                    diagReason = "⚠️ 본부 패치기에 카카오 JavaScript 키가 비어 있어 일반 공유/복사로 전환했습니다.";
-                } else if (!window.Kakao) {
-                    diagReason = "⚠️ 카카오 공유 모듈이 아직 로딩되지 않았거나 네트워크에서 차단되어 일반 공유/복사로 전환했습니다. (잠시 후 다시 눌러보세요)";
-                } else if (ensureKakaoInit()) {
-                    try {
-                        window.Kakao.Share.sendDefault({
-                            objectType: "feed",
-                            content: {
-                                title: "[" + activeMember.dojang + "] " + A.defaultOgTitle,
-                                description: A.defaultOgDesc,
-                                imageUrl: customThumb,
-                                link: { mobileWebUrl: url, webUrl: url }
-                            },
-                            buttons: [{ title: "✉️ 편지 봉투 열어보기", link: { mobileWebUrl: url, webUrl: url } }]
-                        });
-                        return;
-                    } catch (e) {
-                        diagReason = "⚠️ 카카오 카드 전송이 차단되었습니다. (카카오 개발자센터 → JavaScript SDK 도메인에 https://bh-master.github.io 등록 확인 필요) 우선 링크로 공유합니다.";
-                    }
-                } else {
-                    diagReason = "⚠️ 카카오 키 초기화에 실패하여 일반 공유/복사로 전환했습니다.";
-                }
+                requestServerHmacSigAsync().then(function () {
+                    var longUrl = buildParentUrl();
+                    shortenUrlAuto(longUrl, function (finalUrl) {
+                        btn.disabled = false;
+                        syncUploadLockUi();
+                        var diagReason = "";
 
-                if (diagReason && diagEl) {
-                    diagEl.textContent = diagReason;
-                    diagEl.classList.remove("hidden");
-                }
+                        if (!A.kakaoJsKey) {
+                            diagReason = "⚠️ 본부 패치기에 카카오 JavaScript 키가 비어 있어 일반 공유/복사로 전환했습니다.";
+                        } else if (!window.Kakao) {
+                            diagReason = "⚠️ 카카오 공유 모듈이 아직 로딩되지 않았거나 네트워크에서 차단되어 일반 공유/복사로 전환했습니다. (잠시 후 다시 눌러보세요)";
+                        } else if (ensureKakaoInit()) {
+                            try {
+                                window.Kakao.Share.sendDefault({
+                                    objectType: "feed",
+                                    content: {
+                                        title: "[" + activeMember.dojang + "] " + A.defaultOgTitle,
+                                        description: A.defaultOgDesc,
+                                        imageUrl: customThumb,
+                                        link: { mobileWebUrl: finalUrl, webUrl: finalUrl }
+                                    },
+                                    buttons: [{ title: "✉️ 편지 봉투 열어보기", link: { mobileWebUrl: finalUrl, webUrl: finalUrl } }]
+                                });
+                                return;
+                            } catch (e) {
+                                diagReason = "⚠️ 카카오 카드 전송이 차단되었습니다. (카카오 개발자센터 → JavaScript SDK 도메인에 https://bh-master.github.io 등록 확인 필요) 우선 링크로 공유합니다.";
+                            }
+                        } else {
+                            diagReason = "⚠️ 카카오 키 초기화에 실패하여 일반 공유/복사로 전환했습니다.";
+                        }
 
-                shortenUrlAuto(url, function (finalUrl) {
-                    var txt = "✉️ 아이들이 모두 돌아간 불 꺼진 도장에서 진심을 담아 띄운 영상편지가 도착했습니다.\n소리를 켜고 [" + activeMember.dojang + "]에서 띄운 편지 봉투를 열어보세요 👇";
-                    if (navigator.share) {
-                        navigator.share({ title: "[" + activeMember.dojang + "] " + A.defaultOgTitle, text: txt, url: finalUrl }).catch(function () { copySafe(buildShareTextWithUrl(finalUrl)); });
-                    } else {
-                        copySafe(buildShareTextWithUrl(finalUrl));
-                    }
+                        if (diagReason && diagEl) {
+                            diagEl.textContent = diagReason;
+                            diagEl.classList.remove("hidden");
+                        }
+
+                        var txt = "✉️ 아이들이 모두 돌아간 불 꺼진 도장에서 진심을 담아 띄운 영상편지가 도착했습니다.\n소리를 켜고 [" + activeMember.dojang + "]에서 띄운 편지 봉투를 열어보세요 👇";
+                        if (navigator.share) {
+                            navigator.share({ title: "[" + activeMember.dojang + "] " + A.defaultOgTitle, text: txt, url: finalUrl }).catch(function () { copySafe(buildShareTextWithUrl(finalUrl)); });
+                        } else {
+                            copySafe(buildShareTextWithUrl(finalUrl));
+                        }
+                    });
                 });
             });
 
