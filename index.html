@@ -982,6 +982,30 @@
         }
         /* ===== [/V33 방송 동영상 전문편집자 마스터링 CSS] ===== */
 
+        
+        /* ===== [💎 V34 유료 앱급 4대 프리미엄 CSS] ===== */
+        .inbox-tab-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+        .inbox-tab-btn {
+            padding: 7px 6px; border-radius: 10px; font-size: 11px; font-weight: 800;
+            border: 1px solid rgba(255,236,209,0.18); background: rgba(0,0,0,0.35); color: #cbd5e1; cursor: pointer;
+        }
+        .inbox-tab-btn.active {
+            border-color: rgba(245,198,118,0.75); background: rgba(232,188,128,0.22); color: #fde68a; font-weight: 900;
+        }
+        .export-tool-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+        .export-tool-btn {
+            padding: 7px 4px; border-radius: 9px; font-size: 10.5px; font-weight: 800;
+            border: 1px solid rgba(232,188,128,0.32); background: rgba(28,20,16,0.92); color: #f7deb3; cursor: pointer;
+        }
+        .export-tool-btn:active { transform: scale(0.96); }
+        @keyframes pulseAlertBadge { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.06); } }
+        .live-new-badge {
+            display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 9999px;
+            background: rgba(244,63,94,0.25); border: 1px solid rgba(251,113,133,0.7); color: #fecdd3;
+            font-size: 10px; font-weight: 900; animation: pulseAlertBadge 1.6s ease-in-out infinite;
+        }
+        /* ===== [/V34 유료 앱급 4대 프리미엄 CSS] ===== */
+
         /* ===== [/V23 BROADCAST MASTER UPGRADE CSS] ===== */
 
     </style>
@@ -1043,29 +1067,46 @@
                         </div>
                     </div>
 
-                    <!-- [💎 V29 5순위] 도장별 실시간 열람 통계 & 학부모 감동 답장함 -->
-                    <div id="dirStatsReplyPanel" class="dir-section-box" style="border-color:rgba(245,198,118,0.45);background:linear-gradient(160deg,rgba(36,22,14,0.88),rgba(14,10,8,0.92));">
-                        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
-                            <span style="font-size:12px;font-weight:900;color:#fde68a;">📊 실시간 열람 통계 &amp; 💌 학부모 감동 답장함</span>
+                    <!-- [💎 V34 유료급] 도장별 실시간 열람 통계 · 답장함 · 2037 타임캡슐 수집함 · 엑셀/인쇄 내보내기 -->
+                    <div id="dirStatsReplyPanel" class="dir-section-box" style="border-color:rgba(245,198,118,0.48);background:linear-gradient(160deg,rgba(36,22,14,0.90),rgba(14,10,8,0.94));">
+                        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;">
+                            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                                <span style="font-size:12px;font-weight:900;color:#fde68a;">📊 실시간 통계 · 💌 답장 &amp; 🕰️ 타임캡슐 수집함</span>
+                                <span id="dirLiveNewBadge" class="live-new-badge hidden">🔔 새 소식</span>
+                            </div>
                             <button id="refreshStatsBtn" type="button" class="dir-mini-btn" style="background:rgba(232,188,128,0.22);color:#fde68a;border:1px solid rgba(232,188,128,0.4);">🔄 새로고침</button>
                         </div>
-                        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;text-align:center;">
-                            <div style="padding:8px 4px;border-radius:10px;background:rgba(0,0,0,0.42);border:1px solid rgba(255,236,209,0.12);">
-                                <div style="font-size:10px;color:#b8aa9d;font-weight:700;">👀 봉투 열람</div>
-                                <div id="dirStatOpens" style="font-size:16px;font-weight:900;color:#fef3c7;margin-top:2px;">-</div>
+                        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:5px;text-align:center;">
+                            <div style="padding:7px 2px;border-radius:10px;background:rgba(0,0,0,0.42);border:1px solid rgba(255,236,209,0.12);">
+                                <div style="font-size:9.5px;color:#b8aa9d;font-weight:700;">👀 열람</div>
+                                <div id="dirStatOpens" style="font-size:14.5px;font-weight:900;color:#fef3c7;margin-top:2px;">-</div>
                             </div>
-                            <div style="padding:8px 4px;border-radius:10px;background:rgba(0,0,0,0.42);border:1px solid rgba(255,236,209,0.12);">
-                                <div style="font-size:10px;color:#b8aa9d;font-weight:700;">🎬 완독률</div>
-                                <div id="dirStatRate" style="font-size:16px;font-weight:900;color:#6ee7b7;margin-top:2px;">-</div>
+                            <div style="padding:7px 2px;border-radius:10px;background:rgba(0,0,0,0.42);border:1px solid rgba(255,236,209,0.12);">
+                                <div style="font-size:9.5px;color:#b8aa9d;font-weight:700;">🎬 완독률</div>
+                                <div id="dirStatRate" style="font-size:14.5px;font-weight:900;color:#6ee7b7;margin-top:2px;">-</div>
                             </div>
-                            <div style="padding:8px 4px;border-radius:10px;background:rgba(0,0,0,0.42);border:1px solid rgba(255,236,209,0.12);">
-                                <div style="font-size:10px;color:#b8aa9d;font-weight:700;">💌 도착 답장</div>
-                                <div id="dirStatReplyCnt" style="font-size:16px;font-weight:900;color:#fda4af;margin-top:2px;">-</div>
+                            <div style="padding:7px 2px;border-radius:10px;background:rgba(0,0,0,0.42);border:1px solid rgba(255,236,209,0.12);">
+                                <div style="font-size:9.5px;color:#b8aa9d;font-weight:700;">💌 답장</div>
+                                <div id="dirStatReplyCnt" style="font-size:14.5px;font-weight:900;color:#fda4af;margin-top:2px;">-</div>
+                            </div>
+                            <div style="padding:7px 2px;border-radius:10px;background:rgba(0,0,0,0.42);border:1px solid rgba(255,236,209,0.12);">
+                                <div style="font-size:9.5px;color:#b8aa9d;font-weight:700;">🕰️ 캡슐</div>
+                                <div id="dirStatCapCnt" style="font-size:14.5px;font-weight:900;color:#93c5fd;margin-top:2px;">-</div>
                             </div>
                         </div>
-                        <div id="dirRepliesList" style="max-height:175px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;font-size:11.5px;color:#d6cbc0;">
-                            <div style="text-align:center;padding:8px;color:#94a3b8;font-size:11px;">학부모님께 편지를 보내시면 열람 수와 감동 답장이 이곳에 실시간으로 모입니다.</div>
+                        <div class="inbox-tab-row">
+                            <button id="inboxTabRepliesBtn" type="button" class="inbox-tab-btn active">💌 감사 답장함</button>
+                            <button id="inboxTabCapsulesBtn" type="button" class="inbox-tab-btn">🕰️ 2037 타임캡슐함</button>
                         </div>
+                        <div id="dirRepliesList" style="max-height:190px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;font-size:11.5px;color:#d6cbc0;">
+                            <div style="text-align:center;padding:8px;color:#94a3b8;font-size:11px;">학부모님께 편지를 보내시면 감사 답장과 2037 타임캡슐이 실시간으로 모입니다.</div>
+                        </div>
+                        <div class="export-tool-row">
+                            <button id="copyAllReviewsBtn" type="button" class="export-tool-btn">📋 전체 후기 복사</button>
+                            <button id="exportInboxCsvBtn" type="button" class="export-tool-btn">📊 엑셀(CSV) 저장</button>
+                            <button id="printInboxBtn" type="button" class="export-tool-btn">🖨️ 예쁘게 인쇄</button>
+                        </div>
+                    </div>
                     </div>
 
                     <div>
@@ -1164,7 +1205,7 @@
                         <div id="kakaoShareDiag" class="hidden" style="padding:10px 12px;border-radius:12px;background:rgba(245,158,11,0.14);border:1px solid rgba(251,191,36,0.48);font-size:11.5px;color:#fde68a;line-height:1.55;word-break:keep-all;"></div>
                         <label style="display:flex;align-items:center;justify-content:center;gap:6px;font-size:11px;color:#d6c7b4;cursor:pointer;padding:2px 0;">
                             <input id="useShortUrlChk" type="checkbox" checked style="accent-color:#e8bc80;">
-                            <span>⚡ 별하 자사 초단축 공식 주소(?k=...) 사용 (스팸 차단 0% · 전화번호·사진 주소 숨김)</span>
+                            <span>✨ 밴드·문자 붙여넣기 동적 썸네일(OG) 초단축 주소 사용 (우리 도장 사진 카드 자동 표시)</span>
                         </label>
                         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
                             <button id="copyParentLinkBtn" type="button" class="btn-sub">✂️ 링크 + 문구 복사</button>
@@ -3173,7 +3214,25 @@
                     document.getElementById("capsuleFormStep").classList.add("hidden");
                     document.getElementById("capsuleResultStep").classList.remove("hidden");
                     playPiano(523.25, 0, 1.5, 0.22); playPiano(659.25, 0.14, 1.8, 0.22); playPiano(783.99, 0.3, 2.2, 0.2);
-                    toast("✨ 2037 타임캡슐 엽서가 완성되었습니다!");
+                    // [💎 V34 유료급 2] 2037 타임캡슐 관장님 수집함 자동 기록
+                    if (A.workerUrl && (A.code || A.shortK) && !A.isPreviewFromDirector) {
+                        try {
+                            fetch(A.workerUrl, {
+                                method: "POST",
+                                headers: { "Content-Type": "application/json" },
+                                keepalive: true,
+                                body: JSON.stringify({
+                                    taskType: "letter_submit_capsule",
+                                    campaignId: A.campaignId,
+                                    code: A.normalizeCode(A.code || A.shortK),
+                                    childName: lastCapsuleChild,
+                                    parentName: lastCapsuleParent,
+                                    message: lastCapsuleMsg
+                                })
+                            }).catch(function () {});
+                        } catch (e) {}
+                    }
+                    toast("✨ 2037 타임캡슐 엽서가 완성되어 관장님 수집함에도 보관되었습니다!");
                 });
             });
 
@@ -3831,42 +3890,118 @@
                 return String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
             }
 
-            function renderDirStatsAndReplies(stats, replies) {
+            var cachedDirReplies = [];
+            var cachedDirCapsules = [];
+            var activeInboxTab = "replies";
+            var statsPollTimer = null;
+            var lastKnownInboxTotal = -1;
+
+            function playInboxChime() {
+                try {
+                    playPiano(587.33, 0, 0.6, 0.14);
+                    playPiano(880.00, 0.12, 0.9, 0.16);
+                } catch (e) {}
+            }
+
+            function renderActiveInboxList() {
+                var elL = document.getElementById("dirRepliesList");
+                if (!elL) return;
+                if (activeInboxTab === "capsules") {
+                    if (!cachedDirCapsules.length) {
+                        elL.innerHTML = '<div style="text-align:center;padding:8px;color:#94a3b8;font-size:11px;">아직 도착한 2037 타임캡슐이 없습니다. 학부모님이 엽서를 만들면 이곳에 자동 수집됩니다.</div>';
+                        return;
+                    }
+                    elL.innerHTML = cachedDirCapsules.map(function (it) {
+                        var dt = it.at ? String(it.at).slice(5, 16).replace("T", " ") : "";
+                        return '<div style="padding:8px 10px;border-radius:10px;background:rgba(59,130,246,0.10);border:1px solid rgba(147,197,253,0.32);">' +
+                            '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:3px;">' +
+                                '<span style="font-weight:900;color:#bfdbfe;font-size:11px;">🕰️ 10년 뒤 ' + escHtmlSafe(it.child || "우리아이") + '에게 (' + escHtmlSafe(it.parent || "부모님") + ')</span>' +
+                                '<span style="font-size:10px;color:#94a3b8;">' + escHtmlSafe(dt) + '</span>' +
+                            '</div>' +
+                            '<div style="color:#eff6ff;line-height:1.5;word-break:keep-all;">“' + escHtmlSafe(it.msg) + '”</div>' +
+                        '</div>';
+                    }).join("");
+                } else {
+                    if (!cachedDirReplies.length) {
+                        elL.innerHTML = '<div style="text-align:center;padding:8px;color:#94a3b8;font-size:11px;">아직 도착한 인앱 답장이 없습니다. 편지를 보내시면 학부모님의 감사 답장이 이곳에 모입니다.</div>';
+                        return;
+                    }
+                    elL.innerHTML = cachedDirReplies.map(function (it) {
+                        var dt = it.at ? String(it.at).slice(5, 16).replace("T", " ") : "";
+                        return '<div style="padding:8px 10px;border-radius:10px;background:rgba(255,248,235,0.06);border:1px solid rgba(232,188,128,0.22);">' +
+                            '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:3px;">' +
+                                '<span style="font-weight:900;color:#fde68a;font-size:11px;">💌 ' + escHtmlSafe(it.sender || "익명 학부모님") + '</span>' +
+                                '<span style="font-size:10px;color:#94a3b8;">' + escHtmlSafe(dt) + '</span>' +
+                            '</div>' +
+                            '<div style="color:#fdf4e3;line-height:1.5;word-break:keep-all;">' + escHtmlSafe(it.msg) + '</div>' +
+                        '</div>';
+                    }).join("");
+                }
+            }
+
+            function renderDirStatsAndReplies(stats, replies, capsules, isBgPoll) {
                 var opens = Math.max(0, parseInt(stats && stats.opens, 10) || 0);
                 var completes = Math.max(0, parseInt(stats && stats.completes, 10) || 0);
                 var rate = opens > 0 ? Math.min(100, Math.round((completes / opens) * 100)) : 0;
-                var list = Array.isArray(replies) ? replies : [];
+                cachedDirReplies = Array.isArray(replies) ? replies : [];
+                cachedDirCapsules = Array.isArray(capsules) ? capsules : [];
 
                 var elO = document.getElementById("dirStatOpens");
                 var elR = document.getElementById("dirStatRate");
                 var elC = document.getElementById("dirStatReplyCnt");
-                var elL = document.getElementById("dirRepliesList");
+                var elCap = document.getElementById("dirStatCapCnt");
                 if (elO) elO.textContent = opens + "명";
-                if (elR) elR.textContent = opens > 0 ? (rate + "% (" + completes + ")") : "0%";
-                if (elC) elC.textContent = list.length + "건";
-                if (elL) {
-                    if (!list.length) {
-                        elL.innerHTML = '<div style="text-align:center;padding:8px;color:#94a3b8;font-size:11px;">아직 도착한 인앱 답장이 없습니다. 편지를 보내시면 학부모님의 감사 답장이 이곳에 모입니다.</div>';
-                    } else {
-                        elL.innerHTML = list.map(function (it) {
-                            var dt = it.at ? String(it.at).slice(5, 16).replace("T", " ") : "";
-                            return '<div style="padding:8px 10px;border-radius:10px;background:rgba(255,248,235,0.06);border:1px solid rgba(232,188,128,0.22);">' +
-                                '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:3px;">' +
-                                    '<span style="font-weight:900;color:#fde68a;font-size:11px;">💌 ' + escHtmlSafe(it.sender || "익명 학부모님") + '</span>' +
-                                    '<span style="font-size:10px;color:#94a3b8;">' + escHtmlSafe(dt) + '</span>' +
-                                '</div>' +
-                                '<div style="color:#fdf4e3;line-height:1.5;word-break:keep-all;">' + escHtmlSafe(it.msg) + '</div>' +
-                            '</div>';
-                        }).join("");
-                    }
+                if (elR) elR.textContent = opens > 0 ? (rate + "%") : "0%";
+                if (elC) elC.textContent = cachedDirReplies.length + "건";
+                if (elCap) elCap.textContent = cachedDirCapsules.length + "건";
+
+                var tRep = document.getElementById("inboxTabRepliesBtn");
+                var tCap = document.getElementById("inboxTabCapsulesBtn");
+                if (tRep) tRep.textContent = "💌 감사 답장함 (" + cachedDirReplies.length + ")";
+                if (tCap) tCap.textContent = "🕰️ 2037 타임캡슐함 (" + cachedDirCapsules.length + ")";
+
+                // [💎 V34 유료급 3] 실시간 새 소식 감지 & 배지·차임벨 알림
+                var curTotal = cachedDirReplies.length + cachedDirCapsules.length;
+                var seenKey = activeMember ? ("bh_inbox_seen_" + A.campaignId + "_" + activeMember.code) : "";
+                var prevSeen = lastKnownInboxTotal;
+                if (prevSeen < 0 && seenKey) {
+                    try { prevSeen = parseInt(localStorage.getItem(seenKey) || "0", 10) || 0; } catch (e) { prevSeen = 0; }
                 }
+                var badgeEl = document.getElementById("dirLiveNewBadge");
+                if (curTotal > prevSeen && curTotal > 0) {
+                    var diff = curTotal - prevSeen;
+                    if (badgeEl) {
+                        badgeEl.textContent = "🔔 새 소식 +" + diff;
+                        badgeEl.classList.remove("hidden");
+                    }
+                    if (isBgPoll) {
+                        playInboxChime();
+                        toast("🔔 학부모님 새 답장/타임캡슐이 " + diff + "건 도착했습니다!");
+                    }
+                } else if (badgeEl && !isBgPoll) {
+                    badgeEl.classList.add("hidden");
+                }
+                lastKnownInboxTotal = curTotal;
+                if (seenKey) { try { localStorage.setItem(seenKey, String(curTotal)); } catch (e) {} }
+
+                renderActiveInboxList();
             }
 
-            function loadDirStatsAndReplies(manualClick) {
+            function startStatsAutoPolling() {
+                if (statsPollTimer) { clearInterval(statsPollTimer); statsPollTimer = null; }
+                if (A.isSimMode) return;
+                statsPollTimer = setInterval(function () {
+                    if (A.mode === "director" && activeMember && activePwdHash && !document.hidden) {
+                        loadDirStatsAndReplies(false, true);
+                    }
+                }, 25000);
+            }
+
+            function loadDirStatsAndReplies(manualClick, isBgPoll) {
                 if (!activeMember || !activeMember.code || !A.workerUrl) return;
                 if (!activePwdHash && !A.isSimMode) return;
                 var btn = document.getElementById("refreshStatsBtn");
-                if (btn) { btn.disabled = true; btn.textContent = "⏳ 조회중"; }
+                if (btn && !isBgPoll) { btn.disabled = true; btn.textContent = "⏳ 조회중"; }
                 fetch(A.workerUrl, {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
@@ -3880,19 +4015,111 @@
                     if (!r || !r.ok) throw new Error("STATS_HTTP");
                     return r.json();
                 }).then(function (j) {
-                    if (btn) { btn.disabled = false; btn.textContent = "🔄 새로고침"; }
+                    if (btn && !isBgPoll) { btn.disabled = false; btn.textContent = "🔄 새로고침"; }
                     if (j && j.ok) {
-                        renderDirStatsAndReplies(j.stats, j.replies);
-                        if (manualClick) toast("📊 최신 열람 통계와 학부모 답장함을 불러왔습니다!");
+                        renderDirStatsAndReplies(j.stats, j.replies, j.capsules, Boolean(isBgPoll));
+                        if (!isBgPoll) startStatsAutoPolling();
+                        if (manualClick) toast("📊 최신 열람 통계·답장함·타임캡슐함을 불러왔습니다!");
                     }
                 }).catch(function () {
-                    if (btn) { btn.disabled = false; btn.textContent = "🔄 새로고침"; }
+                    if (btn && !isBgPoll) { btn.disabled = false; btn.textContent = "🔄 새로고침"; }
                 });
             }
 
             var refStatsBtn = document.getElementById("refreshStatsBtn");
             if (refStatsBtn) {
-                refStatsBtn.addEventListener("click", function () { loadDirStatsAndReplies(true); });
+                refStatsBtn.addEventListener("click", function () { loadDirStatsAndReplies(true, false); });
+            }
+            var tabRepBtn = document.getElementById("inboxTabRepliesBtn");
+            var tabCapBtn = document.getElementById("inboxTabCapsulesBtn");
+            if (tabRepBtn && tabCapBtn) {
+                tabRepBtn.addEventListener("click", function () {
+                    activeInboxTab = "replies";
+                    tabRepBtn.classList.add("active"); tabCapBtn.classList.remove("active");
+                    renderActiveInboxList();
+                });
+                tabCapBtn.addEventListener("click", function () {
+                    activeInboxTab = "capsules";
+                    tabCapBtn.classList.add("active"); tabRepBtn.classList.remove("active");
+                    renderActiveInboxList();
+                });
+            }
+
+            // [💎 V34 유료급 4] 전체 후기 복사 · 엑셀(CSV) 저장 · 예쁘게 인쇄
+            var copyRevBtn = document.getElementById("copyAllReviewsBtn");
+            if (copyRevBtn) {
+                copyRevBtn.addEventListener("click", function () {
+                    if (!cachedDirReplies.length && !cachedDirCapsules.length) {
+                        toast("ℹ️ 아직 수집된 답장이나 타임캡슐이 없습니다."); return;
+                    }
+                    var dj = (activeMember && activeMember.dojang) || "우리 도장";
+                    var lines = ["[" + dj + " · " + A.campaignId + " 학부모 감동 후기 & 타임캡슐 모음]", ""];
+                    if (cachedDirReplies.length) {
+                        lines.push("💌 학부모 감사 답장 (" + cachedDirReplies.length + "건)");
+                        cachedDirReplies.forEach(function (it, idx) {
+                            lines.push((idx + 1) + ". " + (it.sender || "익명 학부모님") + ": “" + it.msg + "”");
+                        });
+                        lines.push("");
+                    }
+                    if (cachedDirCapsules.length) {
+                        lines.push("🕰️ 2037년 우리 아이 타임캡슐 (" + cachedDirCapsules.length + "건)");
+                        cachedDirCapsules.forEach(function (it, idx) {
+                            lines.push((idx + 1) + ". [" + (it.child || "우리아이") + "에게 · " + (it.parent || "부모님") + "] “" + it.msg + "”");
+                        });
+                    }
+                    copySafe(lines.join("\n"), "📋 전체 후기와 타임캡슐이 복사되었습니다! 블로그·밴드·인스타에 바로 활용하세요.");
+                });
+            }
+
+            var csvExpBtn = document.getElementById("exportInboxCsvBtn");
+            if (csvExpBtn) {
+                csvExpBtn.addEventListener("click", function () {
+                    if (!cachedDirReplies.length && !cachedDirCapsules.length) {
+                        toast("ℹ️ 내보낼 답장이나 타임캡슐이 없습니다."); return;
+                    }
+                    var qCsv = function (v) { return '"' + String(v || "").replace(/"/g, '""') + '"'; };
+                    var rows = [["구분", "작성일시", "아이이름", "부모님성함", "내용"].map(qCsv).join(",")];
+                    cachedDirReplies.forEach(function (it) {
+                        rows.push(["감사답장", it.at ? String(it.at).slice(0, 16).replace("T", " ") : "", "", it.sender || "익명 학부모님", it.msg || ""].map(qCsv).join(","));
+                    });
+                    cachedDirCapsules.forEach(function (it) {
+                        rows.push(["2037타임캡슐", it.at ? String(it.at).slice(0, 16).replace("T", " ") : "", it.child || "", it.parent || "부모님", it.msg || ""].map(qCsv).join(","));
+                    });
+                    var blob = new Blob(["\uFEFF" + rows.join("\r\n")], { type: "text/csv;charset=utf-8;" });
+                    var url = URL.createObjectURL(blob);
+                    var a = document.createElement("a");
+                    a.href = url;
+                    a.download = ((activeMember && activeMember.dojang) || "별하도장") + "_" + A.campaignId + "_답장_타임캡슐.csv";
+                    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+                    setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
+                    toast("📊 엑셀(CSV) 파일로 저장되었습니다!");
+                });
+            }
+
+            var prtBtn = document.getElementById("printInboxBtn");
+            if (prtBtn) {
+                prtBtn.addEventListener("click", function () {
+                    if (!cachedDirReplies.length && !cachedDirCapsules.length) {
+                        toast("ℹ️ 인쇄할 답장이나 타임캡슐이 없습니다."); return;
+                    }
+                    var dj = (activeMember && activeMember.dojang) || "우리 도장";
+                    var w = window.open("", "_blank", "width=820,height=920");
+                    if (!w) { toast("⚠️ 팝업 차단을 해제한 뒤 다시 눌러주세요."); return; }
+                    var repHtml = cachedDirReplies.map(function (it) {
+                        return '<div class="card"><div class="meta">💌 ' + escHtmlSafe(it.sender || "익명 학부모님") + ' <span>' + escHtmlSafe(it.at ? String(it.at).slice(0, 16).replace("T", " ") : "") + '</span></div><div class="body">' + escHtmlSafe(it.msg) + '</div></div>';
+                    }).join("");
+                    var capHtml = cachedDirCapsules.map(function (it) {
+                        return '<div class="card cap"><div class="meta">🕰️ 10년 뒤 ' + escHtmlSafe(it.child || "우리아이") + '에게 (' + escHtmlSafe(it.parent || "부모님") + ') <span>' + escHtmlSafe(it.at ? String(it.at).slice(0, 16).replace("T", " ") : "") + '</span></div><div class="body">“' + escHtmlSafe(it.msg) + '”</div></div>';
+                    }).join("");
+                    w.document.write('<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8"><title>' + escHtmlSafe(dj) + ' 답장·타임캡슐 모음집</title>' +
+                        '<style>body{font-family:-apple-system,"Malgun Gothic",sans-serif;padding:28px;color:#1f2937;max-width:740px;margin:0 auto;}h1{font-size:20px;border-bottom:2px solid #9a6b2f;padding-bottom:10px;color:#78350f;}h2{font-size:15px;margin:22px 0 10px;color:#451a03;}.card{border:1px solid #d6c2a5;border-radius:10px;padding:12px 14px;margin-bottom:9px;background:#fffdf9;page-break-inside:avoid;}.card.cap{border-color:#93c5fd;background:#f8fbff;}.meta{display:flex;justify-content:space-between;font-size:12px;font-weight:800;color:#7c2d12;margin-bottom:5px;}.meta span{color:#6b7280;font-weight:400;}.body{font-size:13.5px;line-height:1.65;}@media print{.no-print{display:none;}}</style></head><body>' +
+                        '<div class="no-print" style="text-align:right;margin-bottom:12px;"><button onclick="window.print()" style="padding:8px 16px;border-radius:8px;border:0;background:#78350f;color:#fff;font-weight:800;cursor:pointer;">🖨️ 지금 인쇄하기</button></div>' +
+                        '<h1>✉️ ' + escHtmlSafe(dj) + ' · ' + escHtmlSafe(A.campaignId) + ' 학부모 감동 답장 &amp; 2037 타임캡슐 모음집</h1>' +
+                        (repHtml ? ('<h2>💌 학부모 감사 답장 (' + cachedDirReplies.length + '건)</h2>' + repHtml) : '') +
+                        (capHtml ? ('<h2>🕰️ 2037년 우리 아이 타임캡슐 (' + cachedDirCapsules.length + '건)</h2>' + capHtml) : '') +
+                        '</body></html>');
+                    w.document.close();
+                });
             }
 
             function retryThumbUploadNow() {
@@ -4319,7 +4546,7 @@
                 return base + "?" + p.toString();
             }
 
-            function shortenUrlAuto(longUrl, onDone) {
+            function shortenUrlAuto(longUrl, onDone, preferDynamicOg) {
                 var useShortEl = document.getElementById("useShortUrlChk");
                 if (useShortEl && !useShortEl.checked) {
                     onDone(longUrl, false);
@@ -4364,7 +4591,9 @@
                     return r.json();
                 }).then(function (j) {
                     if (j && j.ok && j.k && j.s) {
-                        var shortUrl = base + "?k=" + encodeURIComponent(j.k) + "&s=" + encodeURIComponent(j.s);
+                        var shortUrl = (preferDynamicOg && A.workerUrl && !A.isSimMode)
+                            ? (A.workerUrl.replace(/\/+$/, "") + "/v/" + encodeURIComponent(j.k) + "/" + encodeURIComponent(j.s))
+                            : (base + "?k=" + encodeURIComponent(j.k) + "&s=" + encodeURIComponent(j.s));
                         onDone(shortUrl, true);
                     } else {
                         onDone(longUrl, false);
@@ -4698,10 +4927,10 @@
                     copySafe(
                         buildShareTextWithUrl(finalUrl),
                         wasShortened
-                            ? "✂️ 짧은 링크(" + finalUrl + ") + 안내문이 복사되었습니다!"
+                            ? "✨ 동적 썸네일 초단축 링크(" + finalUrl + ") + 안내문이 복사되었습니다!"
                             : "📋 공식 도메인 안전 링크 + 안내문이 복사되었습니다!"
                     );
-                });
+                }, true);
                 });
             });
 
